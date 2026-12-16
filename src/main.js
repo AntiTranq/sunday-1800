@@ -279,7 +279,6 @@ function renderHero() {
           </div>
         </section>
       </div>
-      <p class="hero-hint">Поводи мышкой по карточке или жми «Начать подбор»</p>
     </main>
   `;
 
