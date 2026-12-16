@@ -64,7 +64,6 @@ function finalizeRoom({
   hearts,
   updateDetail,
   setTarget,
-  shellUpdate = null,
   extraUpdates = [],
   cameraPresets = {},
 }) {
@@ -94,7 +93,6 @@ function finalizeRoom({
       snow.update(t, dt);
       hearts.update(dt);
       updateDetail(dt);
-      if (shellUpdate) shellUpdate(t);
       for (const fn of extraUpdates) fn(t, dt);
     },
   };
@@ -124,7 +122,7 @@ function buildSolaris() {
     warmSpots: [{ u: 0.5, v: 0.52, r: 0.42, color: '#ffd088', alpha: 0.52 }],
   });
 
-  const shell = buildClayShell(scene, {
+  buildClayShell(scene, {
     floorColor: 0x6c4c45,
     woodFloorHex: '#7d5642',
     woodLineHex: '#59392a',
@@ -133,7 +131,6 @@ function buildSolaris() {
     seamColor: 0x4b2621,
     cornerAOColor: '#281412',
     trimColor: 0x3b2723,
-    pebbleColors: [0xd98e6a, 0xe8b878, 0xb8747c],
   });
 
   // Warm saffron-terracotta rug
@@ -268,7 +265,6 @@ function buildSolaris() {
     hearts,
     updateDetail,
     setTarget,
-    shellUpdate: shell.update,
     extraUpdates: [
       (t) => {
         steam.update(t);
@@ -294,10 +290,9 @@ function buildSevkabel() {
     warmPos: [0.4, 1.5, -0.8],
   });
 
-  const shell = buildClayShell(scene, {
+  buildClayShell(scene, {
     floorColor: 0x45536b,
     outdoor: true,
-    pebbleColors: [0xe59b6b, 0x8eaed6, 0xd48e9c],
   });
 
   // Twilight icy skating rink pad + dark Gulf of Finland sea along left edge
@@ -402,7 +397,6 @@ function buildSevkabel() {
     hearts,
     updateDetail,
     setTarget,
-    shellUpdate: shell.update,
     extraUpdates: [
       (t) => {
         f1.update(t);
@@ -431,10 +425,9 @@ function buildNewHolland() {
     warmPos: [0.15, 1.35, 0.45],
   });
 
-  const shell = buildClayShell(scene, {
+  buildClayShell(scene, {
     floorColor: 0x4b3f44,
     outdoor: true,
-    pebbleColors: [0xd98a6c, 0xf0b76e, 0xa48096],
   });
 
   // Snowy circular stone plaza inside "Бутылка" courtyard
@@ -553,7 +546,6 @@ function buildNewHolland() {
     hearts,
     updateDetail,
     setTarget,
-    shellUpdate: shell.update,
     extraUpdates: [
       (t) => {
         for (const fl of spokes) fl.update(t);
@@ -592,14 +584,13 @@ function buildCoffee22() {
     ],
   });
 
-  const shell = buildClayShell(scene, {
+  buildClayShell(scene, {
     floorColor: 0x7b6d62,
     leftWallMap: plasterLeft,
     rightWallMap: oakRight,
     seamColor: 0x563e2c,
     cornerAOColor: '#34241a',
     trimColor: 0x45352b,
-    pebbleColors: [0xd9a76e, 0x829b7c, 0xc27b68],
   });
 
   // Two deep recessed dark-slate framed windows with sill plants & slatted radiators below (coffee22_tm_1.jpg)
@@ -702,7 +693,6 @@ function buildCoffee22() {
     hearts,
     updateDetail,
     setTarget,
-    shellUpdate: shell.update,
     extraUpdates: [
       (t) => {
         steam.update(t);
@@ -722,14 +712,13 @@ function buildPodpisnye() {
     warmIntensity: 1.8,
   });
 
-  const shell = buildClayShell(scene, {
+  buildClayShell(scene, {
     floorMap: getCheckerFloorTex({ lightHex: '#dfd3c1', darkHex: '#35323a', cornerHex: '#22181a' }),
     leftWallColor: 0x8c857d,
     rightWallColor: 0xa1998f,
     seamColor: 0x625a54,
     cornerAOColor: '#2c2220',
     trimColor: 0x363438,
-    pebbleColors: [0xa64a46, 0xd9a768, 0x3d5c75],
     leftWarmSpots: [{ u: 0.5, v: 0.65, r: 0.4, color: '#ffd996', alpha: 0.32 }],
     rightWarmSpots: [{ u: 0.45, v: 0.65, r: 0.4, color: '#ffd996', alpha: 0.36 }],
   });
@@ -824,7 +813,6 @@ function buildPodpisnye() {
     hearts,
     updateDetail,
     setTarget,
-    shellUpdate: shell.update,
     extraUpdates: [
       (t) => {
         barista.headGroup.rotation.y = Math.sin(t * 1.2) * 0.2;
@@ -851,7 +839,7 @@ function buildBerthold() {
     cornerHex: '#2f1c18',
     warmSpots: [{ u: 0.45, v: 0.5, r: 0.35, color: '#ffcf88', alpha: 0.3 }],
   });
-  const shell = buildClayShell(scene, {
+  buildClayShell(scene, {
     floorColor: 0x625a54,
     leftWallMap: brickLeft,
     rightWallColor: 0xc2b09a,
@@ -859,7 +847,6 @@ function buildBerthold() {
     cornerAOColor: '#362720',
     trimColor: 0x45413e,
     wallHeight: 3.1,
-    pebbleColors: [0xd99b56, 0xc77464, 0x8ea6dc],
   });
 
   // Loft factory windows on left brick wall + warm doorways/windows on right ochre facade
@@ -961,7 +948,6 @@ function buildBerthold() {
     hearts,
     updateDetail,
     setTarget,
-    shellUpdate: shell.update,
     extraUpdates: [
       (t, dt) => {
         f1.update(t);
@@ -997,14 +983,13 @@ function buildTigerLily() {
     warmSpots: [{ u: 0.65, v: 0.55, r: 0.38, color: '#ffe0aa', alpha: 0.34 }],
   });
 
-  const shell = buildClayShell(scene, {
+  buildClayShell(scene, {
     floorColor: 0x8d867e,
     leftWallMap: plasterLeft,
     rightWallMap: plasterRight,
     seamColor: 0x726b62,
     cornerAOColor: '#353a34',
     trimColor: 0x3b4840,
-    pebbleColors: [0xe09266, 0x5c967a, 0xf2cf84],
   });
 
   scene.add(buildLayeredRug([0.28, 0, 0.55], 1.18, ['#4e7865', '#e4d8c8', '#7ba692']));
@@ -1079,7 +1064,6 @@ function buildTigerLily() {
     hearts,
     updateDetail,
     setTarget,
-    shellUpdate: shell.update,
     extraUpdates: [
       (t) => {
         steam.update(t);
@@ -1106,14 +1090,13 @@ function buildChang() {
     warmSpots: [{ u: 0.5, v: 0.65, r: 0.42, color: '#ffeaac', alpha: 0.25 }],
   });
 
-  const shell = buildClayShell(scene, {
+  buildClayShell(scene, {
     floorColor: 0x7e7e74,
     leftWallMap: plasterWall,
     rightWallMap: plasterWall,
     seamColor: 0x626258,
     cornerAOColor: '#3a3d32',
     trimColor: 0x4b4e42,
-    pebbleColors: [0xcad468, 0xe87b56, 0x8b6ca8],
   });
 
   // Dramatic black-and-cream zebra plywood columns + sculptural lime totem (chang_real_1/2.jpg!)
@@ -1206,7 +1189,6 @@ function buildChang() {
     hearts,
     updateDetail,
     setTarget,
-    shellUpdate: shell.update,
     extraUpdates: [
       (t, dt) => {
         steam1.update(t);
@@ -1241,14 +1223,13 @@ function buildSlurp() {
     warmSpots: [{ u: 0.52, v: 0.62, r: 0.38, color: '#ff9c82', alpha: 0.48 }],
   });
 
-  const shell = buildClayShell(scene, {
+  buildClayShell(scene, {
     floorColor: 0x5c5864,
     leftWallMap: leftKanji,
     rightWallMap: rightStone,
     seamColor: 0x2f2c36,
     cornerAOColor: '#1a1820',
     trimColor: 0x26242c,
-    pebbleColors: [0xe88a7e, 0xd8a86e, 0x7096b8],
   });
 
   scene.add(buildLayeredRug([0.25, 0, 0.62], 1.15, ['#4c485a', '#c9c2ce', '#7c768e']));
@@ -1302,7 +1283,6 @@ function buildSlurp() {
     hearts,
     updateDetail,
     setTarget,
-    shellUpdate: shell.update,
     extraUpdates: [
       (t) => {
         steam.update(t);
@@ -1332,14 +1312,13 @@ function buildCamorra() {
     warmSpots: [{ u: 0.62, v: 0.55, r: 0.38, color: '#ffbd78', alpha: 0.38 }],
   });
 
-  const shell = buildClayShell(scene, {
+  buildClayShell(scene, {
     floorColor: 0x7c7168,
     leftWallMap: cherryBrick,
     rightWallMap: cherryBrick,
     seamColor: 0x3b1c20,
     cornerAOColor: '#220f12',
     trimColor: 0x452c28,
-    pebbleColors: [0xd95f52, 0xf2cf84, 0x5c8c68],
   });
 
   // Signature bulky raw-concrete industrial pillar + ceiling beam + 3 white coat hooks (camorra_1.jpg foreground left!)
@@ -1426,7 +1405,6 @@ function buildCamorra() {
     hearts,
     updateDetail,
     setTarget,
-    shellUpdate: shell.update,
     extraUpdates: [
       (t) => {
         fl.update(t);
@@ -1458,14 +1436,13 @@ function buildHroniki() {
     warmSpots: [{ u: 0.48, v: 0.54, r: 0.44, color: '#ffcf7d', alpha: 0.45 }],
   });
 
-  const shell = buildClayShell(scene, {
+  buildClayShell(scene, {
     floorColor: 0x736f6a,
     leftWallMap: tileWall,
     rightWallMap: tileWall,
     seamColor: 0xbcb5a8,
     cornerAOColor: '#36312c',
     trimColor: 0x3b3835,
-    pebbleColors: [0xdfb06e, 0xd47d64, 0x7a8f7a],
   });
 
   scene.add(buildLayeredRug([0.2, 0, 0.56], 1.15, ['#6b7562', '#ddd4c4', '#9aa48e']));
@@ -1566,7 +1543,6 @@ function buildHroniki() {
     hearts,
     updateDetail,
     setTarget,
-    shellUpdate: shell.update,
     extraUpdates: [
       (t) => {
         lights.warm.intensity = 1.8 + Math.sin(t * 7.5) * 0.25;
@@ -1596,7 +1572,7 @@ function buildMkv() {
     warmSpots: [{ u: 0.5, v: 0.65, r: 0.38, color: '#ffd898', alpha: 0.36 }],
   });
 
-  const shell = buildClayShell(scene, {
+  buildClayShell(scene, {
     floorColor: 0x74665c,
     woodFloorHex: '#8d6c54',
     woodLineHex: '#664a38',
@@ -1605,7 +1581,6 @@ function buildMkv() {
     seamColor: 0x453b42,
     cornerAOColor: '#221a22',
     trimColor: 0x262d3c,
-    pebbleColors: [0xe2a66e, 0xc76c7e, 0x5c7296],
   });
 
   scene.add(buildLayeredRug([0.3, 0, 0.56], 1.2, ['#944e64', '#e8d8ce', '#bd7a8e']));
@@ -1696,7 +1671,6 @@ function buildMkv() {
     hearts,
     updateDetail,
     setTarget,
-    shellUpdate: shell.update,
     extraUpdates: [
       (t, dt) => {
         steam.update(t);

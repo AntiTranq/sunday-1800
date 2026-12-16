@@ -204,7 +204,6 @@ export function buildClayShell(
     wallHeight = 3.1,
     size = 4.7,
     outdoor = false,
-    pebbleColors = [0xe591a5, 0xf2ce7e, 0x9fa8e8],
     leftWarmSpots = [],
     rightWarmSpots = [],
   } = {}
@@ -360,47 +359,8 @@ export function buildClayShell(
     }
   }
 
-  // 3 pillowy floating pastel tokens outside front-right edge (LatheGeometry lozenges)
-  const pebblePts = [
-    new THREE.Vector2(0.0, -0.042),
-    new THREE.Vector2(0.11, -0.042),
-    new THREE.Vector2(0.165, -0.015),
-    new THREE.Vector2(0.165, 0.015),
-    new THREE.Vector2(0.11, 0.042),
-    new THREE.Vector2(0.0, 0.042),
-  ];
-  const pebbleGeo = new THREE.LatheGeometry(pebblePts, 24);
-  const pebbles = [];
-  const pebbleCoords = [
-    [1.82, -0.34, 2.86],
-    [2.3, -0.35, 2.58],
-    [2.72, -0.33, 2.22],
-  ];
-  pebbleCoords.forEach((p, i) => {
-    const mesh = makeMesh(
-      pebbleGeo,
-      clayMat(pebbleColors[i % pebbleColors.length], { roughness: 0.38, metalness: 0.04 }),
-      { pos: p }
-    );
-    const sh = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.46, 0.46),
-      new THREE.MeshBasicMaterial({ map: getContactShadowTex('circle'), transparent: true, opacity: 0.56, depthWrite: false })
-    );
-    sh.rotation.x = -Math.PI / 2;
-    sh.position.set(p[0], -0.44, p[2]);
-    root.add(mesh, sh);
-    pebbles.push({ mesh, baseY: p[1], phase: i * 1.4 });
-  });
-
   scene.add(root);
-
-  function update(t) {
-    for (const pb of pebbles) {
-      pb.mesh.position.y = pb.baseY + Math.sin(t * 1.7 + pb.phase) * 0.032;
-    }
-  }
-
-  return { root, update };
+  return { root };
 }
 
 export function buildLayeredRug(pos = [0, 0, 0], radius = 1.25, colors = ['#e6c57a', '#f6e7c3', '#edd299']) {
