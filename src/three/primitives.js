@@ -272,7 +272,22 @@ export function buildClayShell(
       curveSegments: 20,
     };
 
-    const leftWallGeo = new THREE.ExtrudeGeometry(wallShape, wallExt);
+    // Both rear edges meet on world X = Z, including the bevel rings.
+    // Overlapping horizontal faces here used to fight for the same depth.
+    const wallOrigin = -half + 0.04;
+    const makeWall = (left) => {
+      const geo = new THREE.ExtrudeGeometry(wallShape, wallExt);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        if (pos.getX(i) > -half + wallBevel) continue;
+        const z = pos.getZ(i);
+        pos.setX(i, wallOrigin + (left ? wallT - z : z));
+      }
+      geo.computeVertexNormals();
+      return geo;
+    };
+
+    const leftWallGeo = makeWall(true);
     normalizePlanarUV(leftWallGeo, -half - wallBevel, size + wallBevel * 2, 0, wallHeight + wallBevel);
     const leftTex =
       leftWallMap ||
@@ -284,11 +299,11 @@ export function buildClayShell(
         warmSpots: leftWarmSpots,
       });
     const leftWall = makeMesh(leftWallGeo, clayMat(0xffffff, { map: leftTex, roughness: 0.8 }), {
-      pos: [-half + wallT + 0.04, -0.02, 0],
+      pos: [wallOrigin + wallT, -0.02, 0],
       rot: [0, -Math.PI / 2, 0],
     });
 
-    const rightWallGeo = new THREE.ExtrudeGeometry(wallShape, wallExt);
+    const rightWallGeo = makeWall(false);
     normalizePlanarUV(rightWallGeo, -half - wallBevel, size + wallBevel * 2, 0, wallHeight + wallBevel);
     const rightTex =
       rightWallMap ||
@@ -300,7 +315,7 @@ export function buildClayShell(
         warmSpots: rightWarmSpots,
       });
     const rightWall = makeMesh(rightWallGeo, clayMat(0xffffff, { map: rightTex, roughness: 0.8 }), {
-      pos: [0, -0.02, -half + 0.04],
+      pos: [0, -0.02, wallOrigin],
       rot: [0, 0, 0],
     });
 
