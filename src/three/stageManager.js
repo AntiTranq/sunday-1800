@@ -19,20 +19,36 @@ class StageManager {
 
     this.modalRoomId = null;
     this.modalMount = null;
-    this.modalCamera = new THREE.PerspectiveCamera(22, 1.33, 0.1, 60);
-    this.modalSpherical = { azimuth: Math.PI / 4, polar: 0.96, radius: 13.5 };
-    this.modalTargetSpherical = { azimuth: Math.PI / 4, polar: 0.96, radius: 13.5 };
-    this.modalTargetFov = 28;
-    this.modalLook = new THREE.Vector3(0, 0.92, 0);
-    this.modalTargetLook = new THREE.Vector3(0, 0.92, 0);
+    this.defaultHalfH = 4.08;
+    this.modalHalfH = 4.08;
+    this.modalCamera = new THREE.OrthographicCamera(
+      -this.defaultHalfH * 1.33,
+      this.defaultHalfH * 1.33,
+      this.defaultHalfH,
+      -this.defaultHalfH,
+      0.1,
+      60
+    );
+    this.modalSpherical = { azimuth: Math.PI / 4, polar: 0.9553, radius: 14 };
+    this.modalTargetSpherical = { azimuth: Math.PI / 4, polar: 0.9553, radius: 14 };
+    this.modalTargetZoom = 1.72;
+    this.modalLook = new THREE.Vector3(0.04, 1.32, 0.04);
+    this.modalTargetLook = new THREE.Vector3(0.04, 1.32, 0.04);
     this.modalCleanupDrag = null;
 
     this.resultCanvas = null;
     this.resultRoomId = null;
 
-    this.gridCamera = new THREE.PerspectiveCamera(22, 4 / 3, 0.1, 60);
-    this.offscreenW = 640;
-    this.offscreenH = 480;
+    this.gridCamera = new THREE.OrthographicCamera(
+      (-this.defaultHalfH * 4) / 3,
+      (this.defaultHalfH * 4) / 3,
+      this.defaultHalfH,
+      -this.defaultHalfH,
+      0.1,
+      60
+    );
+    this.offscreenW = 680;
+    this.offscreenH = 510;
 
     this.rafId = null;
     this.lastTime = performance.now();
@@ -54,7 +70,7 @@ class StageManager {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.06;
+    renderer.toneMappingExposure = 0.96;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(this.offscreenW, this.offscreenH, false);
@@ -92,7 +108,7 @@ class StageManager {
       const room = buildRoomById(id);
       if (this.envTex) {
         room.scene.environment = this.envTex;
-        room.scene.environmentIntensity = 0.72;
+        room.scene.environmentIntensity = 0.24;
       }
       room.setSnowVisible(this.snowEnabled);
       this.rooms.set(id, room);
@@ -173,10 +189,11 @@ class StageManager {
 
     const ov = room.cameraPresets.overview;
     const inside = room.cameraPresets.inside;
-    this.modalSpherical = { azimuth: ov.azimuth, polar: ov.polar, radius: ov.radius };
-    this.modalTargetSpherical = { azimuth: inside.azimuth, polar: inside.polar, radius: inside.radius };
-    this.modalCamera.fov = ov.fov ?? 22;
-    this.modalTargetFov = inside.fov ?? 28;
+    this.modalSpherical = { azimuth: ov.azimuth, polar: ov.polar, radius: ov.radius ?? 14 };
+    this.modalTargetSpherical = { azimuth: inside.azimuth, polar: inside.polar, radius: inside.radius ?? 14 };
+    this.modalHalfH = inside.halfH ?? this.defaultHalfH;
+    this.modalCamera.zoom = ov.zoom ?? 1.0;
+    this.modalTargetZoom = inside.zoom ?? 1.72;
     this.modalLook.set(...ov.target);
     this.modalTargetLook.set(...inside.target);
 
@@ -196,9 +213,17 @@ class StageManager {
     if (!this.modalRoomId) return;
     const room = this.getOrBuildRoom(this.modalRoomId);
     const preset = room.cameraPresets[presetName] || room.cameraPresets.inside;
-    this.modalTargetSpherical = { azimuth: preset.azimuth, polar: preset.polar, radius: preset.radius };
-    this.modalTargetFov = preset.fov ?? 26;
+    this.modalTargetSpherical = { azimuth: preset.azimuth, polar: preset.polar, radius: preset.radius ?? 14 };
+    this.modalTargetZoom = preset.zoom ?? 1.72;
     this.modalTargetLook.set(...preset.target);
+  }
+
+  updateOrthoAspect(cam, halfH, aspect) {
+    cam.left = -halfH * aspect;
+    cam.right = halfH * aspect;
+    cam.top = halfH;
+    cam.bottom = -halfH;
+    cam.updateProjectionMatrix();
   }
 
   resizeModal() {
@@ -207,8 +232,7 @@ class StageManager {
     const h = Math.max(220, this.modalMount.clientHeight || 420);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(w, h, false);
-    this.modalCamera.aspect = w / h;
-    this.modalCamera.updateProjectionMatrix();
+    this.updateOrthoAspect(this.modalCamera, this.modalHalfH || this.defaultHalfH, w / h);
   }
 
   attachDrag(el, room) {
@@ -255,9 +279,9 @@ class StageManager {
 
     const onWheel = (e) => {
       e.preventDefault();
-      this.modalTargetSpherical.radius = Math.max(
-        4.2,
-        Math.min(16.0, this.modalTargetSpherical.radius + e.deltaY * 0.005)
+      this.modalTargetZoom = Math.max(
+        0.85,
+        Math.min(3.2, this.modalTargetZoom - e.deltaY * 0.0022)
       );
     };
 
@@ -335,13 +359,13 @@ class StageManager {
       this.modalSpherical.radius += (this.modalTargetSpherical.radius - this.modalSpherical.radius) * ease;
       this.modalLook.lerp(this.modalTargetLook, ease);
 
-      if (Math.abs(this.modalCamera.fov - this.modalTargetFov) > 0.02) {
-        this.modalCamera.fov += (this.modalTargetFov - this.modalCamera.fov) * ease;
+      if (Math.abs(this.modalCamera.zoom - this.modalTargetZoom) > 0.002) {
+        this.modalCamera.zoom += (this.modalTargetZoom - this.modalCamera.zoom) * ease;
         this.modalCamera.updateProjectionMatrix();
       }
 
       this.positionCameraFromSpherical(this.modalCamera, this.modalSpherical, this.modalLook);
-      renderer.setClearColor(0xffffff, 1);
+      renderer.setClearColor(0x181314, 1);
       renderer.render(room.scene, this.modalCamera);
       return;
     }
@@ -380,16 +404,16 @@ class StageManager {
       room.setDetailFactor(0.8);
       room.update(this.elapsed, gridDt);
       const ov = room.cameraPresets.inside;
-      const gentleAz = ov.azimuth + Math.sin(this.elapsed * 0.4) * 0.08;
-      this.gridCamera.fov = 25;
-      this.gridCamera.aspect = this.resultCanvas.clientWidth / Math.max(1, this.resultCanvas.clientHeight);
-      this.gridCamera.updateProjectionMatrix();
+      const gentleAz = ov.azimuth + Math.sin(this.elapsed * 0.4) * 0.07;
+      const aspect = this.resultCanvas.clientWidth / Math.max(1, this.resultCanvas.clientHeight);
+      this.gridCamera.zoom = (ov.zoom ?? 1.72) * 0.84;
+      this.updateOrthoAspect(this.gridCamera, ov.halfH ?? this.defaultHalfH, aspect);
       this.positionCameraFromSpherical(
         this.gridCamera,
-        { azimuth: gentleAz, polar: ov.polar - 0.06, radius: ov.radius + 2.2 },
+        { azimuth: gentleAz, polar: ov.polar - 0.05, radius: ov.radius ?? 14 },
         new THREE.Vector3(...ov.target)
       );
-      renderer.setClearColor(0xffffff, 1);
+      renderer.setClearColor(0x181314, 1);
       renderer.render(room.scene, this.gridCamera);
       this.blitToCanvas(this.resultCanvas);
       return;
@@ -401,20 +425,20 @@ class StageManager {
         renderer.setPixelRatio(1);
         renderer.setSize(this.offscreenW, this.offscreenH, false);
       }
-      this.gridCamera.fov = 22;
-      this.gridCamera.aspect = 4 / 3;
-      this.gridCamera.updateProjectionMatrix();
-      renderer.setClearColor(0xffffff, 1);
+      renderer.setClearColor(0x181314, 1);
 
       for (const [id, canvas] of this.cardCanvases.entries()) {
         if (!canvas.isConnected || !this.visibleIds.has(id)) continue;
         const room = this.getOrBuildRoom(id);
         room.update(this.elapsed, gridDt);
         const ov = room.cameraPresets.overview;
-        const swayAz = ov.azimuth + Math.sin(this.elapsed * 0.35 + id.length) * 0.04;
+        const aspect = canvas.clientWidth && canvas.clientHeight ? canvas.clientWidth / canvas.clientHeight : 4 / 3;
+        this.gridCamera.zoom = ov.zoom ?? 1.0;
+        this.updateOrthoAspect(this.gridCamera, ov.halfH ?? this.defaultHalfH, aspect);
+        const swayAz = ov.azimuth + Math.sin(this.elapsed * 0.35 + id.length) * 0.032;
         this.positionCameraFromSpherical(
           this.gridCamera,
-          { azimuth: swayAz, polar: ov.polar, radius: ov.radius },
+          { azimuth: swayAz, polar: ov.polar, radius: ov.radius ?? 14 },
           new THREE.Vector3(...ov.target)
         );
         renderer.render(room.scene, this.gridCamera);

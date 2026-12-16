@@ -4,12 +4,45 @@ import {
   getArtTex,
   getContactShadowTex,
   getCornerAOTex,
+  getFaceTex,
+  getFloorAOMap,
   getFoodTex,
   getRugTex,
+  getWallAOMap,
   getWallGlowTex,
   getWindowVistaTex,
   getWoodPlankTex,
 } from './textures.js';
+
+function toCssHex(c) {
+  if (typeof c === 'string') return c.startsWith('#') ? c : `#${c}`;
+  return `#${Number(c).toString(16).padStart(6, '0')}`;
+}
+
+function mixCssHex(hexA, hexB, t = 0.35) {
+  const parse = (h) => {
+    const n = parseInt(toCssHex(h).slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  };
+  const [ar, ag, ab] = parse(hexA);
+  const [br, bg, bb] = parse(hexB);
+  const r = Math.round(ar + (br - ar) * t);
+  const g = Math.round(ag + (bg - ag) * t);
+  const b = Math.round(ab + (bb - ab) * t);
+  return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
+}
+
+function normalizePlanarUV(geo, minX, spanX, minY, spanY) {
+  const pos = geo.attributes.position;
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    const u = Math.max(0, Math.min(1, (pos.getX(i) - minX) / spanX));
+    const v = Math.max(0, Math.min(1, (pos.getY(i) - minY) / spanY));
+    uv[i * 2] = u;
+    uv[i * 2 + 1] = v;
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
 
 export function clayMat(color, opts = {}) {
   return new THREE.MeshStandardMaterial({
@@ -93,33 +126,33 @@ export function buildStudioLighting(scene, bgHex, opts = {}) {
   scene.background = new THREE.Color(bgHex);
 
   const hemi = new THREE.HemisphereLight(
-    opts.skyColor ?? 0xfff8f2,
-    opts.groundColor ?? 0xa593a8,
-    opts.hemiIntensity ?? 1.25
+    opts.skyColor ?? 0xffebd6,
+    opts.groundColor ?? 0x53383c,
+    opts.hemiIntensity ?? 0.48
   );
   scene.add(hemi);
 
-  const key = new THREE.DirectionalLight(opts.keyColor ?? 0xfff3e4, opts.keyIntensity ?? 1.5);
-  key.position.set(6.5, 9.2, 5.8);
+  const key = new THREE.DirectionalLight(opts.keyColor ?? 0xffe8cc, opts.keyIntensity ?? 1.6);
+  key.position.set(...(opts.keyPos ?? [-1.4, 8.6, 7.8]));
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.camera.near = 2;
   key.shadow.camera.far = 24;
-  key.shadow.camera.left = -4.2;
-  key.shadow.camera.right = 4.2;
-  key.shadow.camera.top = 4.2;
-  key.shadow.camera.bottom = -4.2;
-  key.shadow.bias = -0.0005;
+  key.shadow.camera.left = -4.4;
+  key.shadow.camera.right = 4.4;
+  key.shadow.camera.top = 4.4;
+  key.shadow.camera.bottom = -4.4;
+  key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.015;
-  key.shadow.radius = 4.5;
+  key.shadow.radius = 5;
   scene.add(key);
 
-  const rim = new THREE.DirectionalLight(opts.rimColor ?? 0xdfe7ff, opts.rimIntensity ?? 0.55);
-  rim.position.set(-5.2, 4.8, -5.2);
+  const rim = new THREE.DirectionalLight(opts.rimColor ?? 0xdcb8a2, opts.rimIntensity ?? 0.28);
+  rim.position.set(5.4, 4.2, -3.6);
   scene.add(rim);
 
-  const warm = new THREE.PointLight(opts.warmColor ?? 0xffc686, opts.warmIntensity ?? 1.9, 10, 1.45);
-  warm.position.set(...(opts.warmPos ?? [0.15, 2.05, 0.25]));
+  const warm = new THREE.PointLight(opts.warmColor ?? 0xffb868, opts.warmIntensity ?? 1.75, 10, 1.45);
+  warm.position.set(...(opts.warmPos ?? [0.65, 1.85, -0.85]));
   scene.add(warm);
 
   return { hemi, key, rim, warm };
@@ -141,8 +174,7 @@ function makeRoundedSquareShape(size, radius) {
   return s;
 }
 
-function makeCurvedWallShape(length, height, outerCurveR = 0.78) {
-  // Back edge at x = -length/2 (y = 0..height), front outer edge at x = +length/2 with curved top corner!
+function makeCurvedWallShape(length, height, outerCurveR = 0.82) {
   const s = new THREE.Shape();
   const h = length / 2;
   const r = Math.min(outerCurveR, length * 0.4, height * 0.48);
@@ -158,37 +190,54 @@ function makeCurvedWallShape(length, height, outerCurveR = 0.78) {
 export function buildClayShell(
   scene,
   {
-    floorColor = 0xe9d4d9,
+    floorColor = 0xe6c8d0,
+    floorMap = null,
     woodFloorHex = null,
     woodLineHex = null,
-    leftWallColor = 0xdfb5bd,
-    rightWallColor = 0xd8aab4,
+    leftWallColor = 0xd6a6b2,
+    rightWallColor = 0xe0b7c0,
+    leftWallMap = null,
+    rightWallMap = null,
+    seamColor = null,
+    cornerAOColor = null,
     trimColor = null,
-    wallHeight = 3.05,
-    size = 4.65,
+    wallHeight = 3.1,
+    size = 4.7,
     outdoor = false,
-    pebbleColors = [0xe8a5b5, 0xf3d494, 0x9aaee8],
+    pebbleColors = [0xe591a5, 0xf2ce7e, 0x9fa8e8],
+    leftWarmSpots = [],
+    rightWarmSpots = [],
   } = {}
 ) {
   const root = new THREE.Group();
   const half = size / 2;
+  const cornerHex = toCssHex(cornerAOColor ?? mixCssHex(rightWallColor, '#3b1e20', 0.45));
 
-  // Soft diorama shadow floating underneath slab
-  addContactShadow(root, size + 1.5, size + 1.5, -0.4, 'rect', 0.52);
+  // Soft diorama drop shadow underneath floating slab
+  addContactShadow(root, size + 1.85, size + 1.85, -0.45, 'rect', 0.65);
 
-  // Pillowy beveled clay floor slab (top sits flush at y = 0.0)
-  const slabShape = makeRoundedSquareShape(size, 0.55);
+  // Thick pillowy beveled clay floor slab (total height 0.40, top surface flush at y = 0)
+  const slabBevel = 0.08;
+  const slabShape = makeRoundedSquareShape(size, 0.56);
   const slabGeo = new THREE.ExtrudeGeometry(slabShape, {
-    depth: 0.22,
+    depth: 0.24,
     bevelEnabled: true,
-    bevelThickness: 0.075,
-    bevelSize: 0.075,
-    bevelSegments: 5,
-    curveSegments: 16,
+    bevelThickness: slabBevel,
+    bevelSize: slabBevel,
+    bevelSegments: 6,
+    curveSegments: 20,
   });
-  const slabMat = clayMat(floorColor, { roughness: outdoor ? 0.65 : 0.72 });
+  normalizePlanarUV(slabGeo, -half - slabBevel, size + slabBevel * 2, -half - slabBevel, size + slabBevel * 2);
+
+  const floorTex =
+    floorMap ||
+    getFloorAOMap({
+      baseHex: toCssHex(floorColor),
+      cornerHex,
+    });
+  const slabMat = clayMat(0xffffff, { map: floorTex, roughness: outdoor ? 0.68 : 0.78 });
   const slab = makeMesh(slabGeo, slabMat, {
-    pos: [0, -0.295, 0],
+    pos: [0, -0.32, 0],
     rot: [-Math.PI / 2, 0, 0],
     cast: true,
     receive: true,
@@ -197,10 +246,11 @@ export function buildClayShell(
 
   if (woodFloorHex) {
     const topShape = makeRoundedSquareShape(size - 0.14, 0.48);
-    const topGeo = new THREE.ShapeGeometry(topShape, 14);
+    const topGeo = new THREE.ShapeGeometry(topShape, 16);
+    normalizePlanarUV(topGeo, -half + 0.07, size - 0.14, -half + 0.07, size - 0.14);
     const topMat = clayMat(0xffffff, {
       map: getWoodPlankTex(woodFloorHex, woodLineHex || '#d4b795'),
-      roughness: 0.68,
+      roughness: 0.72,
     });
     const topMesh = new THREE.Mesh(topGeo, topMat);
     topMesh.rotation.x = -Math.PI / 2;
@@ -210,97 +260,119 @@ export function buildClayShell(
   }
 
   if (!outdoor) {
-    const wallT = 0.2;
-    const wallShape = makeCurvedWallShape(size, wallHeight, 0.78);
+    const wallT = 0.26;
+    const wallBevel = 0.06;
+    const wallShape = makeCurvedWallShape(size, wallHeight, 0.82);
     const wallExt = {
       depth: wallT,
       bevelEnabled: true,
-      bevelThickness: 0.055,
-      bevelSize: 0.055,
-      bevelSegments: 4,
-      curveSegments: 18,
+      bevelThickness: wallBevel,
+      bevelSize: wallBevel,
+      bevelSegments: 5,
+      curveSegments: 20,
     };
 
-    // Left-back wall along x = -half + wallT
     const leftWallGeo = new THREE.ExtrudeGeometry(wallShape, wallExt);
-    const leftWall = makeMesh(leftWallGeo, clayMat(leftWallColor, { roughness: 0.74 }), {
-      pos: [-half + 0.04, 0, 0],
+    normalizePlanarUV(leftWallGeo, -half - wallBevel, size + wallBevel * 2, 0, wallHeight + wallBevel);
+    const leftTex =
+      leftWallMap ||
+      getWallAOMap({
+        baseHex: toCssHex(leftWallColor),
+        cornerHex,
+        floorHex: cornerHex,
+        cornerSide: 'left',
+        warmSpots: leftWarmSpots,
+      });
+    const leftWall = makeMesh(leftWallGeo, clayMat(0xffffff, { map: leftTex, roughness: 0.8 }), {
+      pos: [-half + wallT + 0.04, -0.02, 0],
       rot: [0, -Math.PI / 2, 0],
     });
-    // Fix facing: rotate +Math.PI/2 around Y so +x (front of shape) becomes -z or +z!
-    // Wait: let's position precisely so +x of shape -> +z (front-left edge) and thickness goes into +x!
-    leftWall.rotation.set(0, -Math.PI / 2, 0);
-    // In shape: x in [-half, +half]. After rotY(-PI/2), shape x -> +z, shape z (0..wallT) -> -x!
-    // So placing at x = -half + wallT puts outer face at -half and inner face at -half + wallT!
-    leftWall.position.set(-half + wallT + 0.05, -0.02, 0);
 
-    // Right-back wall along z = -half + wallT
     const rightWallGeo = new THREE.ExtrudeGeometry(wallShape, wallExt);
-    const rightWall = makeMesh(rightWallGeo, clayMat(rightWallColor, { roughness: 0.74 }), {
-      pos: [0, -0.02, -half + 0.05],
+    normalizePlanarUV(rightWallGeo, -half - wallBevel, size + wallBevel * 2, 0, wallHeight + wallBevel);
+    const rightTex =
+      rightWallMap ||
+      getWallAOMap({
+        baseHex: toCssHex(rightWallColor),
+        cornerHex,
+        floorHex: cornerHex,
+        cornerSide: 'left',
+        warmSpots: rightWarmSpots,
+      });
+    const rightWall = makeMesh(rightWallGeo, clayMat(0xffffff, { map: rightTex, roughness: 0.8 }), {
+      pos: [0, -0.02, -half + 0.04],
       rot: [0, 0, 0],
     });
 
-    // Smooth vertical inner corner pillar to fuse the L-seam cleanly
+    // Softly shaded vertical corner seam column to fuse the L-joint seamlessly
+    const seamCol = seamColor ? toCssHex(seamColor) : mixCssHex(toCssHex(leftWallColor), cornerHex, 0.44);
     const cornerFillet = makeMesh(
-      new THREE.CylinderGeometry(0.14, 0.14, wallHeight + 0.02, 16),
-      clayMat(leftWallColor, { roughness: 0.74 }),
-      { pos: [-half + wallT + 0.04, wallHeight / 2 - 0.01, -half + wallT + 0.04] }
+      new THREE.CylinderGeometry(0.15, 0.15, wallHeight + 0.02, 18),
+      clayMat(seamCol, { roughness: 0.8 }),
+      { pos: [-half + wallT + 0.03, wallHeight / 2 - 0.01, -half + wallT + 0.03] }
     );
     root.add(leftWall, rightWall, cornerFillet);
 
-    // Soft baked AO gradient strips along the floor-wall joints
+    // Subtle soft corner AO reinforcement along floor-wall joints
     const aoMat = new THREE.MeshBasicMaterial({
       map: getCornerAOTex(),
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.72,
       depthWrite: false,
     });
-    const aoFloorLeft = new THREE.Mesh(new THREE.PlaneGeometry(size - 0.65, 0.38), aoMat);
+    const aoFloorLeft = new THREE.Mesh(new THREE.PlaneGeometry(size - 0.65, 0.34), aoMat);
     aoFloorLeft.rotation.order = 'YXZ';
     aoFloorLeft.rotation.set(-Math.PI / 2, Math.PI / 2, 0);
-    aoFloorLeft.position.set(-half + wallT + 0.24, 0.004, 0.1);
+    aoFloorLeft.position.set(-half + wallT + 0.24, 0.004, 0.12);
 
-    const aoFloorRight = new THREE.Mesh(new THREE.PlaneGeometry(size - 0.65, 0.38), aoMat);
+    const aoFloorRight = new THREE.Mesh(new THREE.PlaneGeometry(size - 0.65, 0.34), aoMat);
     aoFloorRight.rotation.set(-Math.PI / 2, 0, 0);
-    aoFloorRight.position.set(0.1, 0.004, -half + wallT + 0.25);
+    aoFloorRight.position.set(0.12, 0.004, -half + wallT + 0.24);
     root.add(aoFloorLeft, aoFloorRight);
 
     if (trimColor) {
-      const tMat = clayMat(trimColor, { roughness: 0.6 });
+      const tMat = clayMat(trimColor, { roughness: 0.65 });
       root.add(
-        makeMesh(roundedBox(0.06, 0.14, size - 0.35, 0.025), tMat, {
-          pos: [-half + wallT + 0.08, 0.07, 0.06],
+        makeMesh(roundedBox(0.055, 0.11, size - 0.36, 0.024), tMat, {
+          pos: [-half + wallT + 0.08, 0.055, 0.08],
           cast: false,
         }),
-        makeMesh(roundedBox(size - 0.35, 0.14, 0.06, 0.025), tMat, {
-          pos: [0.06, 0.07, -half + wallT + 0.08],
+        makeMesh(roundedBox(size - 0.36, 0.11, 0.055, 0.024), tMat, {
+          pos: [0.08, 0.055, -half + wallT + 0.08],
           cast: false,
         })
       );
     }
   }
 
-  // 3 signature floating pastel pebbles outside front-right edge (straight from Mini Room - Art!)
+  // 3 pillowy floating pastel tokens outside front-right edge (LatheGeometry lozenges)
+  const pebblePts = [
+    new THREE.Vector2(0.0, -0.042),
+    new THREE.Vector2(0.11, -0.042),
+    new THREE.Vector2(0.165, -0.015),
+    new THREE.Vector2(0.165, 0.015),
+    new THREE.Vector2(0.11, 0.042),
+    new THREE.Vector2(0.0, 0.042),
+  ];
+  const pebbleGeo = new THREE.LatheGeometry(pebblePts, 24);
   const pebbles = [];
   const pebbleCoords = [
-    [1.82, -0.34, 2.75],
-    [2.32, -0.36, 2.48],
-    [2.74, -0.32, 2.1],
+    [1.82, -0.34, 2.86],
+    [2.3, -0.35, 2.58],
+    [2.72, -0.33, 2.22],
   ];
   pebbleCoords.forEach((p, i) => {
     const mesh = makeMesh(
-      new THREE.CylinderGeometry(0.16, 0.16, 0.08, 22),
-      clayMat(pebbleColors[i % pebbleColors.length], { roughness: 0.45 }),
+      pebbleGeo,
+      clayMat(pebbleColors[i % pebbleColors.length], { roughness: 0.38, metalness: 0.04 }),
       { pos: p }
     );
-    // Soft shadow under pebble
     const sh = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.45, 0.45),
-      new THREE.MeshBasicMaterial({ map: getContactShadowTex('circle'), transparent: true, opacity: 0.45, depthWrite: false })
+      new THREE.PlaneGeometry(0.46, 0.46),
+      new THREE.MeshBasicMaterial({ map: getContactShadowTex('circle'), transparent: true, opacity: 0.56, depthWrite: false })
     );
     sh.rotation.x = -Math.PI / 2;
-    sh.position.set(p[0], -0.43, p[2]);
+    sh.position.set(p[0], -0.44, p[2]);
     root.add(mesh, sh);
     pebbles.push({ mesh, baseY: p[1], phase: i * 1.4 });
   });
@@ -309,7 +381,7 @@ export function buildClayShell(
 
   function update(t) {
     for (const pb of pebbles) {
-      pb.mesh.position.y = pb.baseY + Math.sin(t * 1.7 + pb.phase) * 0.035;
+      pb.mesh.position.y = pb.baseY + Math.sin(t * 1.7 + pb.phase) * 0.032;
     }
   }
 
@@ -337,20 +409,26 @@ export function buildPlushChair(pos = [0, 0, 0], rotY = 0, fabricColor = 0xe89ca
   const g = new THREE.Group();
   g.position.set(...pos);
   g.rotation.y = rotY;
-  addContactShadow(g, 0.72, 0.72, 0.004, 'circle', 0.65);
+  addContactShadow(g, 0.76, 0.76, 0.004, 'circle', 0.72);
 
-  const fab = clayMat(fabricColor, { roughness: 0.82 });
-  const leg = clayMat(legColor, { roughness: 0.55 });
+  const fab = clayMat(fabricColor, { roughness: 0.84 });
+  const leg = clayMat(legColor, { roughness: 0.54 });
 
-  // Pillowy seat cushion
-  g.add(makeMesh(roundedBox(0.46, 0.11, 0.46, 0.05, 3), fab, { pos: [0, 0.34, 0] }));
-  // Curved enveloping backrest + cozy side arms
-  g.add(makeMesh(roundedBox(0.48, 0.36, 0.11, 0.05, 3), fab, { pos: [0, 0.54, -0.19] }));
-  g.add(makeMesh(roundedBox(0.1, 0.22, 0.4, 0.045, 3), fab, { pos: [-0.21, 0.46, -0.02] }));
-  g.add(makeMesh(roundedBox(0.1, 0.22, 0.4, 0.045, 3), fab, { pos: [0.21, 0.46, -0.02] }));
+  // Softly domed seat cushion + piped rim look
+  g.add(makeMesh(roundedBox(0.48, 0.115, 0.48, 0.055, 4), fab, { pos: [0, 0.34, 0] }));
+  // Curved enveloping backrest + plush pillow
+  g.add(
+    makeMesh(roundedBox(0.49, 0.38, 0.115, 0.055, 4), fab, { pos: [0, 0.55, -0.195] }),
+    makeMesh(roundedBox(0.36, 0.24, 0.075, 0.036, 3), clayMat(mixCssHex(fabricColor, '#ffffff', 0.18), { roughness: 0.88 }), {
+      pos: [0, 0.51, -0.135],
+      rot: [-0.08, 0, 0],
+    }),
+    makeMesh(roundedBox(0.105, 0.23, 0.42, 0.05, 4), fab, { pos: [-0.215, 0.46, -0.02] }),
+    makeMesh(roundedBox(0.105, 0.23, 0.42, 0.05, 4), fab, { pos: [0.215, 0.46, -0.02] })
+  );
 
   // Tapered splayed wooden legs
-  const legGeo = new THREE.CylinderGeometry(0.028, 0.018, 0.34, 10);
+  const legGeo = new THREE.CylinderGeometry(0.028, 0.018, 0.34, 12);
   for (const [lx, lz, rx, rz] of [
     [-0.16, -0.16, -0.1, 0.1],
     [0.16, -0.16, -0.1, -0.1],
@@ -365,10 +443,17 @@ export function buildPlushChair(pos = [0, 0, 0], rotY = 0, fabricColor = 0xe89ca
 export function buildStool(pos = [0, 0, 0], topColor = 0xe89ba8, legColor = 0xdcb98f) {
   const g = new THREE.Group();
   g.position.set(...pos);
-  addContactShadow(g, 0.5, 0.5, 0.004, 'circle', 0.6);
+  addContactShadow(g, 0.54, 0.54, 0.004, 'circle', 0.68);
   const legMat = clayMat(legColor, { roughness: 0.55 });
-  g.add(makeMesh(new THREE.CylinderGeometry(0.2, 0.2, 0.07, 24), clayMat(topColor, { roughness: 0.72 }), { pos: [0, 0.34, 0] }));
-  const legGeo = new THREE.CylinderGeometry(0.024, 0.016, 0.34, 10);
+  const cushionPts = [
+    new THREE.Vector2(0.0, 0.0),
+    new THREE.Vector2(0.19, 0.0),
+    new THREE.Vector2(0.21, 0.032),
+    new THREE.Vector2(0.19, 0.068),
+    new THREE.Vector2(0.0, 0.072),
+  ];
+  g.add(makeMesh(new THREE.LatheGeometry(cushionPts, 28), clayMat(topColor, { roughness: 0.76 }), { pos: [0, 0.305, 0] }));
+  const legGeo = new THREE.CylinderGeometry(0.025, 0.016, 0.34, 12);
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2;
     g.add(
@@ -387,46 +472,103 @@ export function buildCurvedTable(
 ) {
   const g = new THREE.Group();
   g.position.set(...pos);
-  addContactShadow(g, radius * 2.2, radius * 2.2, 0.004, 'circle', 0.7);
+  addContactShadow(g, radius * 2.25, radius * 2.25, 0.004, 'circle', 0.76);
 
   const mat = woodTex
     ? clayMat(topColor, { map: getWoodPlankTex('#f4e2c7', '#e5cba8'), roughness: 0.56 })
     : clayMat(topColor, { roughness: 0.52 });
 
-  g.add(makeMesh(new THREE.CylinderGeometry(radius, radius * 0.96, 0.065, 34), mat, { pos: [0, height, 0] }));
-  // Sleek tapered pedestal + wide disc foot
-  const pedMat = clayMat(legColor, { roughness: 0.5 });
-  g.add(
-    makeMesh(new THREE.CylinderGeometry(0.045, 0.06, height, 16), pedMat, { pos: [0, height / 2, 0] }),
-    makeMesh(new THREE.CylinderGeometry(0.24, 0.27, 0.036, 24), pedMat, { pos: [0, 0.018, 0] })
-  );
+  // Softly beveled LatheGeometry tabletop
+  const topPts = [
+    new THREE.Vector2(0, 0),
+    new THREE.Vector2(radius * 0.94, 0),
+    new THREE.Vector2(radius, 0.028),
+    new THREE.Vector2(radius * 0.96, 0.064),
+    new THREE.Vector2(0, 0.064),
+  ];
+  const topMesh = makeMesh(new THREE.LatheGeometry(topPts, 36), mat, { pos: [0, height - 0.032, 0] });
+  g.add(topMesh);
+
+  // Sculpted tulip pedestal via LatheGeometry
+  const pedMat = clayMat(legColor, { roughness: 0.48 });
+  const pedPts = [
+    new THREE.Vector2(0, 0),
+    new THREE.Vector2(0.25, 0),
+    new THREE.Vector2(0.24, 0.025),
+    new THREE.Vector2(0.085, 0.055),
+    new THREE.Vector2(0.048, height * 0.52),
+    new THREE.Vector2(0.085, height - 0.03),
+    new THREE.Vector2(0, height - 0.03),
+  ];
+  g.add(makeMesh(new THREE.LatheGeometry(pedPts, 28), pedMat, { pos: [0, 0, 0] }));
   return g;
 }
 
-export function buildTableLamp(pos = [0, 0.6, 0], { shadeColor = 0xf7cf74, baseColor = 0xf5ece4, scale = 1 } = {}) {
+export function buildTableLamp(
+  pos = [0, 0.6, 0],
+  { shadeColor = 0xf7cf74, baseColor = 0xf5ece4, scale = 1, warmPool = true } = {}
+) {
   const g = new THREE.Group();
   g.position.set(...pos);
   g.scale.setScalar(scale);
+
+  // Turned gourd base + brass neck + flared Lathe shade
+  const basePts = [
+    new THREE.Vector2(0, 0),
+    new THREE.Vector2(0.115, 0),
+    new THREE.Vector2(0.12, 0.022),
+    new THREE.Vector2(0.082, 0.065),
+    new THREE.Vector2(0.1, 0.12),
+    new THREE.Vector2(0.055, 0.165),
+    new THREE.Vector2(0, 0.168),
+  ];
+  const shadePts = [
+    new THREE.Vector2(0.075, 0.2),
+    new THREE.Vector2(0.175, 0),
+    new THREE.Vector2(0.162, 0),
+    new THREE.Vector2(0.068, 0.185),
+  ];
   g.add(
-    makeMesh(new THREE.CylinderGeometry(0.11, 0.13, 0.05, 18), clayMat(baseColor, { roughness: 0.45 }), { pos: [0, 0.025, 0] }),
-    makeMesh(new THREE.CylinderGeometry(0.022, 0.022, 0.22, 10), clayMat(0xdcb46b, { metalness: 0.35 }), { pos: [0, 0.14, 0] }),
-    makeMesh(new THREE.CylinderGeometry(0.09, 0.17, 0.17, 22), clayMat(shadeColor, { emissive: shadeColor, emissiveIntensity: 0.28, roughness: 0.5 }), {
-      pos: [0, 0.29, 0],
+    makeMesh(new THREE.LatheGeometry(basePts, 24), clayMat(baseColor, { roughness: 0.44 }), { pos: [0, 0, 0] }),
+    makeMesh(new THREE.CylinderGeometry(0.018, 0.02, 0.12, 12), clayMat(0xdcb46b, { metalness: 0.38, roughness: 0.35 }), {
+      pos: [0, 0.2, 0],
     }),
-    makeMesh(new THREE.SphereGeometry(0.055, 12, 10), glowMat(0xfff0be, 1.9), { pos: [0, 0.22, 0], cast: false })
+    makeMesh(
+      new THREE.LatheGeometry(shadePts, 26),
+      clayMat(shadeColor, { emissive: shadeColor, emissiveIntensity: 0.34, roughness: 0.48, side: THREE.DoubleSide }),
+      { pos: [0, 0.22, 0] }
+    ),
+    makeMesh(new THREE.SphereGeometry(0.055, 14, 12), glowMat(0xfff1bf, 2.0), { pos: [0, 0.26, 0], cast: false })
   );
+
+  if (warmPool) {
+    const pool = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.86, 0.86),
+      new THREE.MeshBasicMaterial({ map: getWallGlowTex('#ffe29c'), transparent: true, opacity: 0.62, depthWrite: false })
+    );
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.y = 0.004;
+    g.add(pool);
+  }
   return g;
 }
 
 export function buildPendantLamp(pos = [0, 2.45, 0], { shadeColor = 0xf4c884, glowColor = 0xffe8ba, cordLen = 0.6 } = {}) {
   const g = new THREE.Group();
   g.position.set(...pos);
+  const bellPts = [
+    new THREE.Vector2(0, 0.19),
+    new THREE.Vector2(0.045, 0.185),
+    new THREE.Vector2(0.11, 0.135),
+    new THREE.Vector2(0.205, 0.0),
+    new THREE.Vector2(0.185, 0.0),
+    new THREE.Vector2(0.095, 0.12),
+    new THREE.Vector2(0, 0.165),
+  ];
   g.add(
-    makeMesh(new THREE.CylinderGeometry(0.012, 0.012, cordLen, 8), clayMat(0x7c7078), { pos: [0, cordLen / 2, 0], cast: false }),
-    makeMesh(new THREE.SphereGeometry(0.2, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.54), clayMat(shadeColor, { roughness: 0.45, side: THREE.DoubleSide }), {
-      pos: [0, 0.04, 0],
-    }),
-    makeMesh(new THREE.SphereGeometry(0.068, 12, 10), glowMat(glowColor, 1.75), { pos: [0, -0.02, 0], cast: false })
+    makeMesh(new THREE.CylinderGeometry(0.012, 0.012, cordLen, 8), clayMat(0x6e626c), { pos: [0, 0.18 + cordLen / 2, 0], cast: false }),
+    makeMesh(new THREE.LatheGeometry(bellPts, 28), clayMat(shadeColor, { roughness: 0.42, side: THREE.DoubleSide }), { pos: [0, -0.02, 0] }),
+    makeMesh(new THREE.SphereGeometry(0.066, 14, 12), glowMat(glowColor, 1.85), { pos: [0, -0.01, 0], cast: false })
   );
   return g;
 }
@@ -515,26 +657,60 @@ export function buildSculptedPlant(pos = [0, 0, 0], { potColor = 0xe8a492, leafC
   const g = new THREE.Group();
   g.position.set(...pos);
   g.scale.setScalar(scale);
-  addContactShadow(g, 0.58, 0.58, 0.004, 'circle', 0.6);
+  addContactShadow(g, 0.64, 0.64, 0.004, 'circle', 0.68);
 
-  const pMat = clayMat(potColor, { roughness: 0.65 });
+  const pMat = clayMat(potColor, { roughness: 0.66 });
+  // Fluted pot body via LatheGeometry + subtle vertical clay splines
+  const potPts = [
+    new THREE.Vector2(0, 0),
+    new THREE.Vector2(0.135, 0),
+    new THREE.Vector2(0.165, 0.12),
+    new THREE.Vector2(0.195, 0.28),
+    new THREE.Vector2(0.21, 0.34),
+    new THREE.Vector2(0.185, 0.34),
+    new THREE.Vector2(0.168, 0.29),
+    new THREE.Vector2(0, 0.29),
+  ];
   g.add(
-    makeMesh(new THREE.CylinderGeometry(0.2, 0.14, 0.34, 20), pMat, { pos: [0, 0.17, 0] }),
-    makeMesh(new THREE.TorusGeometry(0.195, 0.025, 10, 22), pMat, { pos: [0, 0.34, 0], rot: [Math.PI / 2, 0, 0] }),
-    makeMesh(new THREE.CylinderGeometry(0.17, 0.17, 0.03, 16), clayMat(0x6e5346), { pos: [0, 0.33, 0], cast: false })
+    makeMesh(new THREE.LatheGeometry(potPts, 28), pMat, { pos: [0, 0, 0] }),
+    makeMesh(new THREE.CylinderGeometry(0.17, 0.17, 0.03, 18), clayMat(0x644a3e), { pos: [0, 0.31, 0], cast: false })
   );
+  const fluteGeo = new THREE.CylinderGeometry(0.016, 0.012, 0.28, 8);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    g.add(
+      makeMesh(fluteGeo, pMat, {
+        pos: [Math.cos(a) * 0.172, 0.16, Math.sin(a) * 0.172],
+        rot: [Math.sin(a) * 0.14, 0, -Math.cos(a) * 0.14],
+        cast: false,
+      })
+    );
+  }
 
-  const lMat = clayMat(leafColor, { roughness: 0.58 });
-  const leafGeo = new THREE.CapsuleGeometry(0.045, 0.34, 4, 10);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + (i % 2) * 0.18;
-    const tilt = 0.28 + (i % 3) * 0.14;
-    const leaf = makeMesh(leafGeo, lMat, {
-      pos: [Math.cos(a) * 0.09, 0.48 + (i % 2) * 0.05, Math.sin(a) * 0.09],
-      rot: [Math.sin(a) * tilt, -a, -Math.cos(a) * tilt],
-      scale: [1.35, 1.0, 0.28],
-    });
-    g.add(leaf);
+  // Arching TubeGeometry botanical stems + angled leaf blades
+  const stemMat = clayMat(mixCssHex(leafColor, '#3f6e49', 0.22), { roughness: 0.6 });
+  const leafMat = clayMat(leafColor, { roughness: 0.56 });
+  const leafLightMat = clayMat(mixCssHex(leafColor, '#a7d68d', 0.28), { roughness: 0.54 });
+  const bladeGeo = new THREE.CapsuleGeometry(0.044, 0.22, 5, 10);
+
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2 + (i % 2) * 0.14;
+    const h = 0.44 + (i % 3) * 0.13;
+    const reach = 0.16 + (i % 3) * 0.07;
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(Math.cos(a) * 0.03, 0.31, Math.sin(a) * 0.03),
+      new THREE.Vector3(Math.cos(a) * (reach * 0.55), 0.31 + h * 0.68, Math.sin(a) * (reach * 0.55)),
+      new THREE.Vector3(Math.cos(a) * reach, 0.31 + h, Math.sin(a) * reach),
+    ]);
+    g.add(makeMesh(new THREE.TubeGeometry(curve, 12, 0.013, 6, false), stemMat, { cast: true }));
+    const tip = curve.getPoint(0.86);
+    g.add(
+      makeMesh(bladeGeo, i % 3 === 0 ? leafLightMat : leafMat, {
+        pos: [tip.x + Math.cos(a) * 0.04, tip.y + 0.05, tip.z + Math.sin(a) * 0.04],
+        rot: [Math.sin(a) * 0.65, -a, -Math.cos(a) * 0.65],
+        scale: [1.35, 1.0, 0.26],
+      })
+    );
   }
   return g;
 }
@@ -542,19 +718,40 @@ export function buildSculptedPlant(pos = [0, 0, 0], { potColor = 0xe8a492, leafC
 export function buildEspressoMachine(pos = [0, 0.78, -1.5], color = 0xf4e3dc) {
   const g = new THREE.Group();
   g.position.set(...pos);
-  const bodyMat = clayMat(color, { roughness: 0.42, metalness: 0.12 });
+  const bodyMat = clayMat(color, { roughness: 0.42, metalness: 0.1 });
   const chrome = clayMat(0xdce2eb, { roughness: 0.22, metalness: 0.72 });
+  const walnut = clayMat(0x8e5c42, { roughness: 0.55 });
+
+  // Porcelain cup Lathe profile for stack
+  const cupPts = [
+    new THREE.Vector2(0, 0),
+    new THREE.Vector2(0.03, 0),
+    new THREE.Vector2(0.042, 0.072),
+    new THREE.Vector2(0.034, 0.072),
+    new THREE.Vector2(0.025, 0.012),
+    new THREE.Vector2(0, 0.012),
+  ];
+  const cupGeo = new THREE.LatheGeometry(cupPts, 16);
 
   g.add(
-    makeMesh(roundedBox(0.54, 0.36, 0.36, 0.06), bodyMat, { pos: [0, 0.18, 0] }),
-    makeMesh(roundedBox(0.48, 0.05, 0.16, 0.02), chrome, { pos: [0, 0.03, 0.18] }),
-    // Two group heads & portafilters
-    makeMesh(new THREE.CylinderGeometry(0.042, 0.042, 0.06, 12), chrome, { pos: [-0.11, 0.22, 0.2] }),
-    makeMesh(new THREE.CylinderGeometry(0.042, 0.042, 0.06, 12), chrome, { pos: [0.11, 0.22, 0.2] }),
-    // Stacked cups on cup warmer top
-    makeMesh(new THREE.CylinderGeometry(0.042, 0.032, 0.075, 12), clayMat(0xffffff), { pos: [-0.14, 0.4, -0.02] }),
-    makeMesh(new THREE.CylinderGeometry(0.042, 0.032, 0.075, 12), clayMat(0xf5c8b8), { pos: [-0.02, 0.4, -0.02] }),
-    makeMesh(new THREE.CylinderGeometry(0.042, 0.032, 0.075, 12), clayMat(0xffffff), { pos: [-0.08, 0.47, -0.02] })
+    makeMesh(roundedBox(0.56, 0.36, 0.36, 0.06, 4), bodyMat, { pos: [0, 0.18, 0] }),
+    // Cup warmer rail + dial gauge
+    makeMesh(roundedBox(0.52, 0.022, 0.32, 0.01), chrome, { pos: [0, 0.37, 0] }),
+    makeMesh(new THREE.CylinderGeometry(0.034, 0.034, 0.02, 16), chrome, { pos: [0, 0.28, 0.185], rot: [Math.PI / 2, 0, 0] }),
+    // Stainless drip tray
+    makeMesh(roundedBox(0.48, 0.052, 0.17, 0.02), chrome, { pos: [0, 0.026, 0.185] }),
+    // Dual group heads + portafilter walnut handles
+    makeMesh(new THREE.CylinderGeometry(0.044, 0.044, 0.06, 14), chrome, { pos: [-0.12, 0.21, 0.2] }),
+    makeMesh(new THREE.CylinderGeometry(0.014, 0.012, 0.11, 8), walnut, { pos: [-0.12, 0.18, 0.27], rot: [Math.PI / 2 + 0.12, 0, 0] }),
+    makeMesh(new THREE.CylinderGeometry(0.044, 0.044, 0.06, 14), chrome, { pos: [0.12, 0.21, 0.2] }),
+    makeMesh(new THREE.CylinderGeometry(0.014, 0.012, 0.11, 8), walnut, { pos: [0.12, 0.18, 0.27], rot: [Math.PI / 2 + 0.12, 0, 0] }),
+    // Steam wand + stainless milk frothing pitcher
+    makeMesh(new THREE.CylinderGeometry(0.008, 0.008, 0.13, 8), chrome, { pos: [0.22, 0.18, 0.18], rot: [0.2, 0, -0.25] }),
+    makeMesh(new THREE.CylinderGeometry(0.038, 0.046, 0.082, 14), chrome, { pos: [0.2, 0.09, 0.21] }),
+    // Stacked Latte cups on warmer
+    makeMesh(cupGeo, clayMat(0xffffff), { pos: [-0.15, 0.38, -0.02] }),
+    makeMesh(cupGeo, clayMat(0xf5c8b8), { pos: [-0.03, 0.38, -0.02] }),
+    makeMesh(cupGeo, clayMat(0xffffff), { pos: [-0.09, 0.45, -0.02] })
   );
   return g;
 }
@@ -577,7 +774,7 @@ export function buildBookCluster(pos = [0, 0, 0], count = 6, palette = [0xd4766b
 export function buildPlatedFood(pos = [0, 0.6, 0], kind = 'latte', radius = 0.14) {
   const g = new THREE.Group();
   g.position.set(...pos);
-  const ceramic = clayMat(0xfffaf4, { roughness: 0.35 });
+  const ceramic = clayMat(0xfffaf4, { roughness: 0.34 });
   const topMat = new THREE.MeshStandardMaterial({
     map: getFoodTex(kind),
     roughness: 0.35,
@@ -588,17 +785,63 @@ export function buildPlatedFood(pos = [0, 0.6, 0], kind = 'latte', radius = 0.14
       makeMesh(new THREE.CylinderGeometry(radius + 0.04, radius + 0.03, 0.022, 24), clayMat(0xcfa57b), { pos: [0, 0.011, 0] }),
       makeMesh(new THREE.CylinderGeometry(radius, radius, 0.018, 24), topMat, { pos: [0, 0.025, 0], cast: false })
     );
-  } else {
+  } else if (kind === 'buns') {
+    const saucerPts = [
+      new THREE.Vector2(0, 0),
+      new THREE.Vector2(radius * 0.72, 0),
+      new THREE.Vector2(radius * 1.15, 0.026),
+      new THREE.Vector2(radius * 1.05, 0.032),
+      new THREE.Vector2(radius * 0.65, 0.012),
+      new THREE.Vector2(0, 0.012),
+    ];
     g.add(
-      makeMesh(new THREE.CylinderGeometry(radius, radius * 0.68, 0.085, 22), ceramic, { pos: [0, 0.042, 0] }),
-      makeMesh(new THREE.CircleGeometry(radius * 0.88, 22), topMat, { pos: [0, 0.086, 0], rot: [-Math.PI / 2, 0, 0], cast: false })
+      makeMesh(new THREE.LatheGeometry(saucerPts, 24), ceramic, { pos: [0, 0, 0] }),
+      makeMesh(new THREE.CylinderGeometry(radius * 0.78, radius * 0.72, 0.045, 22), topMat, { pos: [0, 0.035, 0] })
+    );
+  } else if (kind === 'latte' || kind === 'coffee' || kind === 'tea' || kind === 'wine') {
+    const saucerPts = [
+      new THREE.Vector2(0, 0),
+      new THREE.Vector2(radius * 0.72, 0),
+      new THREE.Vector2(radius * 1.24, 0.026),
+      new THREE.Vector2(radius * 1.16, 0.032),
+      new THREE.Vector2(radius * 0.68, 0.012),
+      new THREE.Vector2(0, 0.012),
+    ];
+    const cupPts = [
+      new THREE.Vector2(0, 0.012),
+      new THREE.Vector2(radius * 0.56, 0.012),
+      new THREE.Vector2(radius * 0.78, 0.048),
+      new THREE.Vector2(radius * 0.88, 0.1),
+      new THREE.Vector2(radius * 0.79, 0.1),
+      new THREE.Vector2(radius * 0.66, 0.03),
+      new THREE.Vector2(0, 0.03),
+    ];
+    g.add(
+      makeMesh(new THREE.LatheGeometry(saucerPts, 26), ceramic, { pos: [0, 0, 0] }),
+      makeMesh(new THREE.LatheGeometry(cupPts, 26), ceramic, { pos: [0, 0, 0] }),
+      makeMesh(new THREE.TorusGeometry(radius * 0.28, 0.012, 8, 16), ceramic, { pos: [radius * 0.88, 0.062, 0], cast: false }),
+      makeMesh(new THREE.CircleGeometry(radius * 0.78, 22), topMat, { pos: [0, 0.095, 0], rot: [-Math.PI / 2, 0, 0], cast: false })
+    );
+  } else {
+    const bowlPts = [
+      new THREE.Vector2(0, 0),
+      new THREE.Vector2(radius * 0.58, 0),
+      new THREE.Vector2(radius * 0.94, 0.045),
+      new THREE.Vector2(radius * 1.02, 0.092),
+      new THREE.Vector2(radius * 0.92, 0.092),
+      new THREE.Vector2(radius * 0.52, 0.018),
+      new THREE.Vector2(0, 0.018),
+    ];
+    g.add(
+      makeMesh(new THREE.LatheGeometry(bowlPts, 24), ceramic, { pos: [0, 0, 0] }),
+      makeMesh(new THREE.CircleGeometry(radius * 0.9, 22), topMat, { pos: [0, 0.088, 0], rot: [-Math.PI / 2, 0, 0], cast: false })
     );
   }
   return g;
 }
 
 // ---------------------------------------------------------------------------
-// Redesigned Spline Designer-Toy Characters (Anton & Dima + NPCs)
+// Redesigned Spline Vinyl-Toy Characters (Anton & Dima + NPCs)
 // ---------------------------------------------------------------------------
 export function buildStylizedCharacter({
   sweaterColor = 0xe38466,
@@ -616,56 +859,64 @@ export function buildStylizedCharacter({
   cupColor = null,
 } = {}) {
   const root = new THREE.Group();
-  const swMat = clayMat(sweaterColor, { roughness: 0.76 });
+  const swMat = clayMat(sweaterColor, { roughness: 0.78 });
   const ptMat = clayMat(pantsColor, { roughness: 0.78 });
-  const shMat = clayMat(shoeColor, { roughness: 0.55 });
-  const skMat = clayMat(skinColor, { roughness: 0.58 });
-  const hrMat = clayMat(hairColor, { roughness: 0.68 });
-  const eyeMat = clayMat(0x281c19, { roughness: 0.22 });
+  const shMat = clayMat(shoeColor, { roughness: 0.52 });
+  const skMat = clayMat(skinColor, { roughness: 0.56 });
+  const hrMat = clayMat(hairColor, { roughness: 0.7 });
 
-  addContactShadow(root, 0.52, 0.52, 0.005, 'circle', 0.45);
+  addContactShadow(root, 0.54, 0.54, 0.005, 'circle', 0.5);
 
   const bodyGroup = new THREE.Group();
   root.add(bodyGroup);
 
-  const hipY = pose === 'seated' ? 0.36 : 0.42;
+  const hipY = pose === 'seated' ? 0.34 : 0.4;
 
-  // Sculpted capsule torso + cozy collar ring
+  // Oversized vinyl-toy sweater torso via LatheGeometry (soft pear bell silhouette)
+  const torsoPts = [
+    new THREE.Vector2(0, 0),
+    new THREE.Vector2(0.165, 0),
+    new THREE.Vector2(0.172, 0.06),
+    new THREE.Vector2(0.155, 0.16),
+    new THREE.Vector2(0.125, 0.25),
+    new THREE.Vector2(0.082, 0.295),
+    new THREE.Vector2(0, 0.3),
+  ];
   bodyGroup.add(
-    makeMesh(new THREE.CapsuleGeometry(0.145, 0.16, 8, 16), swMat, { pos: [0, hipY + 0.17, 0], scale: [1.08, 1, 0.88] }),
-    makeMesh(new THREE.TorusGeometry(0.088, 0.032, 10, 18), clayMat(collarColor, { roughness: 0.78 }), {
-      pos: [0, hipY + 0.33, 0],
+    makeMesh(new THREE.LatheGeometry(torsoPts, 24), swMat, { pos: [0, hipY, 0], scale: [1.05, 1, 0.9] }),
+    makeMesh(new THREE.TorusGeometry(0.086, 0.032, 12, 20), clayMat(collarColor, { roughness: 0.8 }), {
+      pos: [0, hipY + 0.295, 0],
       rot: [Math.PI / 2, 0, 0],
     })
   );
 
   if (apronColor) {
     bodyGroup.add(
-      makeMesh(roundedBox(0.24, 0.28, 0.04, 0.02), clayMat(apronColor, { roughness: 0.8 }), {
-        pos: [0, hipY + 0.1, 0.12],
+      makeMesh(roundedBox(0.24, 0.28, 0.045, 0.022), clayMat(apronColor, { roughness: 0.82 }), {
+        pos: [0, hipY + 0.11, 0.142],
       })
     );
   }
 
-  // Smooth Capsule legs + cute rounded shoes
-  const thighGeo = new THREE.CapsuleGeometry(0.052, 0.16, 6, 12);
-  const shinGeo = new THREE.CapsuleGeometry(0.048, 0.16, 6, 12);
-  const shoeGeo = roundedBox(0.09, 0.06, 0.14, 0.03);
+  // Softly rounded legs + chunky matte sneakers
+  const thighGeo = new THREE.CapsuleGeometry(0.056, 0.15, 6, 14);
+  const shinGeo = new THREE.CapsuleGeometry(0.05, 0.16, 6, 14);
+  const shoeGeo = roundedBox(0.095, 0.062, 0.145, 0.03);
 
   if (pose === 'seated') {
     for (const sx of [-0.075, 0.075]) {
       bodyGroup.add(
-        makeMesh(thighGeo, ptMat, { pos: [sx, 0.35, 0.11], rot: [Math.PI / 2 - 0.1, 0, 0] }),
-        makeMesh(shinGeo, ptMat, { pos: [sx, 0.18, 0.23] }),
-        makeMesh(shoeGeo, shMat, { pos: [sx, 0.05, 0.26] })
+        makeMesh(thighGeo, ptMat, { pos: [sx, 0.33, 0.11], rot: [Math.PI / 2 - 0.08, 0, 0] }),
+        makeMesh(shinGeo, ptMat, { pos: [sx, 0.17, 0.22] }),
+        makeMesh(shoeGeo, shMat, { pos: [sx, 0.045, 0.25] })
       );
     }
   } else {
-    const standLegGeo = new THREE.CapsuleGeometry(0.054, 0.25, 6, 12);
+    const standLegGeo = new THREE.CapsuleGeometry(0.056, 0.24, 6, 14);
     for (const sx of [-0.075, 0.075]) {
       bodyGroup.add(
-        makeMesh(standLegGeo, ptMat, { pos: [sx, 0.23, 0] }),
-        makeMesh(shoeGeo, shMat, { pos: [sx, 0.05, 0.03] })
+        makeMesh(standLegGeo, ptMat, { pos: [sx, 0.22, 0] }),
+        makeMesh(shoeGeo, shMat, { pos: [sx, 0.045, 0.03] })
       );
       if (pose === 'skating') {
         bodyGroup.add(
@@ -677,99 +928,103 @@ export function buildStylizedCharacter({
     }
   }
 
-  // Smooth Capsule arms + little hands
-  const armGeo = new THREE.CapsuleGeometry(0.046, 0.17, 6, 12);
-  const handGeo = new THREE.SphereGeometry(0.045, 12, 10);
+  // Smooth bent TubeGeometry arms flowing organically out of dropped sweater shoulders
+  const handGeo = new THREE.SphereGeometry(0.044, 14, 12);
   const leftArm = new THREE.Group();
-  leftArm.position.set(-0.18, hipY + 0.26, 0.01);
+  leftArm.position.set(-0.145, hipY + 0.23, 0.01);
+  const leftCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.01, 0, 0),
+    new THREE.Vector3(-0.045, -0.09, 0.035),
+    new THREE.Vector3(-0.02, -0.17, 0.11),
+  ]);
   leftArm.add(
-    makeMesh(armGeo, swMat, { pos: [-0.01, -0.09, 0.04], rot: [-0.35, 0, 0.18] }),
-    makeMesh(handGeo, skMat, { pos: [-0.03, -0.19, 0.09] })
+    makeMesh(new THREE.TubeGeometry(leftCurve, 14, 0.044, 10, false), swMat),
+    makeMesh(handGeo, skMat, { pos: [-0.02, -0.175, 0.12] })
   );
 
   const rightArmGroup = new THREE.Group();
-  rightArmGroup.position.set(0.18, hipY + 0.26, 0.01);
+  rightArmGroup.position.set(0.145, hipY + 0.23, 0.01);
+  const rightCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.01, 0, 0),
+    new THREE.Vector3(0.048, -0.085, 0.05),
+    new THREE.Vector3(0.02, -0.155, 0.145),
+  ]);
   rightArmGroup.add(
-    makeMesh(armGeo, swMat, { pos: [0.01, -0.09, 0.05], rot: [-0.55, 0, -0.14] }),
-    makeMesh(handGeo, skMat, { pos: [0.02, -0.18, 0.13] })
+    makeMesh(new THREE.TubeGeometry(rightCurve, 14, 0.044, 10, false), swMat),
+    makeMesh(handGeo, skMat, { pos: [0.02, -0.16, 0.155] })
   );
 
   if (cupColor) {
     rightArmGroup.add(
-      makeMesh(new THREE.CylinderGeometry(0.044, 0.034, 0.085, 14), clayMat(cupColor, { roughness: 0.35 }), {
-        pos: [0.02, -0.19, 0.18],
+      makeMesh(new THREE.CylinderGeometry(0.044, 0.034, 0.085, 16), clayMat(cupColor, { roughness: 0.34 }), {
+        pos: [0.02, -0.165, 0.205],
       })
     );
   }
   bodyGroup.add(leftArm, rightArmGroup);
 
   if (scarfColor) {
-    const scMat = clayMat(scarfColor, { roughness: 0.85 });
+    const scMat = clayMat(scarfColor, { roughness: 0.86 });
     bodyGroup.add(
-      makeMesh(new THREE.TorusGeometry(0.115, 0.046, 12, 22), scMat, { pos: [0, hipY + 0.35, 0], rot: [Math.PI / 2, 0, 0] }),
-      makeMesh(roundedBox(0.075, 0.18, 0.04, 0.02), scMat, { pos: [0.05, hipY + 0.24, 0.12], rot: [0, 0, -0.16] })
+      makeMesh(new THREE.TorusGeometry(0.115, 0.046, 12, 22), scMat, { pos: [0, hipY + 0.32, 0], rot: [Math.PI / 2, 0, 0] }),
+      makeMesh(roundedBox(0.075, 0.18, 0.04, 0.02), scMat, { pos: [0.05, hipY + 0.21, 0.13], rot: [0, 0, -0.16] })
     );
   }
 
-  // Sculpted head + layered fringe hair + charming face
+  // Smooth oversized designer vinyl-toy head mapped cleanly with painted equirectangular face
   const headGroup = new THREE.Group();
-  headGroup.position.set(0, hipY + 0.49, 0);
+  headGroup.position.set(0, hipY + 0.455, 0);
   bodyGroup.add(headGroup);
 
-  headGroup.add(makeMesh(new THREE.SphereGeometry(0.162, 24, 20), skMat, { pos: [0, 0, 0] }));
-  // Ears
+  const faceMat = new THREE.MeshStandardMaterial({
+    map: getFaceTex({ skinHex: toCssHex(skinColor), blushHex: '#eb9aa0' }),
+    roughness: 0.56,
+    metalness: 0.02,
+  });
+  headGroup.add(makeMesh(new THREE.SphereGeometry(0.168, 28, 22), faceMat, { pos: [0, 0, 0], scale: [1.0, 1.02, 0.96] }));
+
+  // Ears + tiny clay nose button
   headGroup.add(
-    makeMesh(new THREE.SphereGeometry(0.032, 10, 10), skMat, { pos: [-0.155, -0.01, 0], scale: [0.65, 1, 0.8] }),
-    makeMesh(new THREE.SphereGeometry(0.032, 10, 10), skMat, { pos: [0.155, -0.01, 0], scale: [0.65, 1, 0.8] })
+    makeMesh(new THREE.SphereGeometry(0.032, 12, 10), skMat, { pos: [-0.16, -0.01, 0], scale: [0.65, 1, 0.8] }),
+    makeMesh(new THREE.SphereGeometry(0.032, 12, 10), skMat, { pos: [0.16, -0.01, 0], scale: [0.65, 1, 0.8] }),
+    makeMesh(new THREE.SphereGeometry(0.019, 10, 10), skMat, { pos: [0, -0.018, 0.161], scale: [1.1, 0.9, 0.7] })
   );
 
   if (beanieColor) {
     const bMat = clayMat(beanieColor, { roughness: 0.88 });
     headGroup.add(
-      makeMesh(new THREE.SphereGeometry(0.17, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), bMat, { pos: [0, 0.025, -0.01], rot: [-0.18, 0, 0] }),
-      makeMesh(new THREE.TorusGeometry(0.155, 0.032, 10, 22), bMat, { pos: [0, 0.06, -0.01], rot: [Math.PI / 2 - 0.18, 0, 0] }),
-      makeMesh(new THREE.SphereGeometry(0.052, 12, 10), bMat, { pos: [0, 0.2, -0.04] })
+      makeMesh(new THREE.SphereGeometry(0.175, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.56), bMat, { pos: [0, 0.028, -0.01], rot: [-0.18, 0, 0] }),
+      makeMesh(new THREE.TorusGeometry(0.158, 0.034, 12, 24), bMat, { pos: [0, 0.064, -0.01], rot: [Math.PI / 2 - 0.18, 0, 0] }),
+      makeMesh(new THREE.SphereGeometry(0.054, 14, 12), bMat, { pos: [0, 0.205, -0.04] })
     );
   } else {
-    // Base hair dome + cute bangs puffs
     headGroup.add(
-      makeMesh(new THREE.SphereGeometry(0.172, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.62), hrMat, {
-        pos: [0, 0.015, -0.022],
+      makeMesh(new THREE.SphereGeometry(0.178, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.63), hrMat, {
+        pos: [0, 0.018, -0.022],
         rot: [-0.28, 0, 0],
       })
     );
     if (hairStyle === 'wavy') {
       headGroup.add(
-        makeMesh(new THREE.SphereGeometry(0.068, 12, 10), hrMat, { pos: [-0.05, 0.12, 0.095], scale: [1.1, 0.72, 0.85] }),
-        makeMesh(new THREE.SphereGeometry(0.072, 12, 10), hrMat, { pos: [0.035, 0.13, 0.09], scale: [1.15, 0.75, 0.85] }),
-        makeMesh(new THREE.SphereGeometry(0.055, 10, 10), hrMat, { pos: [0.1, 0.095, 0.065], scale: [0.9, 0.85, 0.85] })
+        makeMesh(new THREE.SphereGeometry(0.072, 14, 12), hrMat, { pos: [-0.052, 0.125, 0.095], scale: [1.12, 0.72, 0.85] }),
+        makeMesh(new THREE.SphereGeometry(0.074, 14, 12), hrMat, { pos: [0.038, 0.134, 0.09], scale: [1.16, 0.74, 0.85] }),
+        makeMesh(new THREE.SphereGeometry(0.056, 12, 10), hrMat, { pos: [0.104, 0.098, 0.065], scale: [0.9, 0.85, 0.85] })
       );
     } else {
       headGroup.add(
-        makeMesh(new THREE.SphereGeometry(0.075, 12, 10), hrMat, { pos: [-0.06, 0.115, 0.088], scale: [1.2, 0.65, 0.82] }),
-        makeMesh(new THREE.SphereGeometry(0.065, 12, 10), hrMat, { pos: [0.065, 0.115, 0.088], scale: [1.1, 0.65, 0.82] })
+        makeMesh(new THREE.SphereGeometry(0.076, 14, 12), hrMat, { pos: [-0.062, 0.12, 0.088], scale: [1.22, 0.65, 0.82] }),
+        makeMesh(new THREE.SphereGeometry(0.068, 14, 12), hrMat, { pos: [0.066, 0.12, 0.088], scale: [1.12, 0.65, 0.82] })
       );
     }
   }
 
-  // Soft smaller eyes + rosy cheeks
-  headGroup.add(
-    makeMesh(new THREE.SphereGeometry(0.014, 10, 10), eyeMat, { pos: [-0.052, -0.005, 0.148], cast: false }),
-    makeMesh(new THREE.SphereGeometry(0.014, 10, 10), eyeMat, { pos: [0.052, -0.005, 0.148], cast: false })
-  );
-  const blushMat = clayMat(0xf09fa2, { roughness: 0.72 });
-  headGroup.add(
-    makeMesh(new THREE.SphereGeometry(0.021, 8, 8), blushMat, { pos: [-0.086, -0.034, 0.13], scale: [1.2, 0.62, 0.45], cast: false }),
-    makeMesh(new THREE.SphereGeometry(0.021, 8, 8), blushMat, { pos: [0.086, -0.034, 0.13], scale: [1.2, 0.62, 0.45], cast: false })
-  );
-
   if (glasses) {
-    const rimMat = clayMat(0x3a3742, { roughness: 0.28, metalness: 0.55 });
-    const ringGeo = new THREE.TorusGeometry(0.036, 0.005, 8, 20);
+    const rimMat = clayMat(0x3a3742, { roughness: 0.28, metalness: 0.52 });
+    const ringGeo = new THREE.TorusGeometry(0.032, 0.0045, 8, 22);
     headGroup.add(
-      makeMesh(ringGeo, rimMat, { pos: [-0.052, -0.004, 0.162], cast: false }),
-      makeMesh(ringGeo, rimMat, { pos: [0.052, -0.004, 0.162], cast: false }),
-      makeMesh(new THREE.BoxGeometry(0.032, 0.006, 0.006), rimMat, { pos: [0, -0.002, 0.163], cast: false })
+      makeMesh(ringGeo, rimMat, { pos: [-0.043, -0.004, 0.163], rot: [0, -0.22, 0], cast: false }),
+      makeMesh(ringGeo, rimMat, { pos: [0.043, -0.004, 0.163], rot: [0, 0.22, 0], cast: false }),
+      makeMesh(new THREE.BoxGeometry(0.024, 0.005, 0.005), rimMat, { pos: [0, -0.002, 0.167], cast: false })
     );
   }
 
@@ -1091,8 +1346,120 @@ export function makeDetailGroup(scene) {
   return { detailGroup, setTarget, update };
 }
 
+const ISO_POLAR = Math.acos(1 / Math.sqrt(3));
+
+export function buildPortholeWindow({
+  pos = [0, 1.56, -1.96],
+  rotY = 0,
+  radius = 0.54,
+  frameColor = 0x3b2c2a,
+  vistaTheme = 'dome_roofs',
+} = {}) {
+  const g = new THREE.Group();
+  g.position.set(...pos);
+  g.rotation.y = rotY;
+  const fMat = clayMat(frameColor, { roughness: 0.55 });
+  const vistaMat = new THREE.MeshStandardMaterial({
+    map: getWindowVistaTex(vistaTheme),
+    emissive: 0xffffff,
+    emissiveMap: getWindowVistaTex(vistaTheme),
+    emissiveIntensity: 0.55,
+    roughness: 0.25,
+  });
+  g.add(
+    makeMesh(new THREE.TorusGeometry(radius, 0.068, 16, 36), fMat, { pos: [0, 0, 0.04] }),
+    makeMesh(new THREE.CylinderGeometry(radius - 0.04, radius - 0.04, 0.08, 32, 1, true), fMat, {
+      pos: [0, 0, 0.02],
+      rot: [Math.PI / 2, 0, 0],
+    }),
+    makeMesh(new THREE.CircleGeometry(radius - 0.045, 32), vistaMat, { pos: [0, 0, 0.026], cast: false })
+  );
+  return g;
+}
+
+export function buildWallSconce(pos = [0, 1.56, -1.95], rotY = 0) {
+  const g = new THREE.Group();
+  g.position.set(...pos);
+  g.rotation.y = rotY;
+  const brass = clayMat(0xdab26d, { metalness: 0.45, roughness: 0.35 });
+  const shadeMat = clayMat(0xffe6bd, { emissive: 0xffcf7d, emissiveIntensity: 0.92, roughness: 0.42, side: THREE.DoubleSide });
+  addWallGlow(g, [0, 0.04, 0.008], 0, 1.15, '#ffcf86', 0.8);
+  g.add(
+    makeMesh(new THREE.CylinderGeometry(0.055, 0.055, 0.025, 16), brass, { pos: [0, -0.02, 0.014], rot: [Math.PI / 2, 0, 0] }),
+    makeMesh(new THREE.CylinderGeometry(0.015, 0.015, 0.09, 10), brass, { pos: [0, -0.02, 0.055], rot: [Math.PI / 2, 0, 0] }),
+    makeMesh(roundedBox(0.24, 0.022, 0.022, 0.01), brass, { pos: [0, -0.02, 0.095] }),
+    makeMesh(new THREE.CylinderGeometry(0.042, 0.075, 0.125, 18), shadeMat, { pos: [-0.11, 0.06, 0.095] }),
+    makeMesh(new THREE.CylinderGeometry(0.042, 0.075, 0.125, 18), shadeMat, { pos: [0.11, 0.06, 0.095] })
+  );
+  return g;
+}
+
+export function buildArtDecoChandelier(pos = [0, 2.45, 0], cordLen = 0.45) {
+  const g = new THREE.Group();
+  g.position.set(...pos);
+  const brass = clayMat(0x4c423a, { roughness: 0.4, metalness: 0.35 });
+  const lampGlass = glowMat(0xffe6bd, 1.15, { roughness: 0.42 });
+  g.add(
+    makeMesh(new THREE.CylinderGeometry(0.015, 0.015, cordLen, 8), brass, { pos: [0, 0.2 + cordLen / 2, 0], cast: false }),
+    makeMesh(new THREE.CylinderGeometry(0.12, 0.285, 0.03, 8), brass, { pos: [0, 0.22, 0], cast: false }),
+    makeMesh(new THREE.TorusGeometry(0.285, 0.014, 8, 8), brass, { pos: [0, 0.205, 0], rot: [Math.PI / 2, 0, Math.PI / 8], cast: false }),
+    makeMesh(new THREE.CylinderGeometry(0.28, 0.28, 0.13, 8), lampGlass, { pos: [0, 0.14, 0] }),
+    makeMesh(new THREE.CylinderGeometry(0.285, 0.425, 0.024, 8), brass, { pos: [0, 0.072, 0], cast: false }),
+    makeMesh(new THREE.CylinderGeometry(0.42, 0.42, 0.14, 8), lampGlass, { pos: [0, 0.0, 0] }),
+    makeMesh(new THREE.TorusGeometry(0.42, 0.015, 8, 8), brass, { pos: [0, 0.07, 0], rot: [Math.PI / 2, 0, Math.PI / 8], cast: false }),
+    makeMesh(new THREE.TorusGeometry(0.42, 0.015, 8, 8), brass, { pos: [0, -0.07, 0], rot: [Math.PI / 2, 0, Math.PI / 8], cast: false })
+  );
+  // 8 dark-brass vertical frame mullions on both octagonal tiers
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    const sinA = Math.sin(a);
+    const cosA = Math.cos(a);
+    g.add(
+      makeMesh(new THREE.BoxGeometry(0.018, 0.135, 0.018), brass, {
+        pos: [0.282 * sinA, 0.14, 0.282 * cosA],
+        rot: [0, a, 0],
+        cast: false,
+      }),
+      makeMesh(new THREE.BoxGeometry(0.02, 0.145, 0.02), brass, {
+        pos: [0.422 * sinA, 0.0, 0.422 * cosA],
+        rot: [0, a, 0],
+        cast: false,
+      })
+    );
+  }
+  return g;
+}
+
+export function buildMoravianStar(pos = [0, 2.2, 0], radius = 0.16, color = 0xffe4a0) {
+  const g = new THREE.Group();
+  g.position.set(...pos);
+  const mat = glowMat(color, 1.45);
+  const geo = new THREE.OctahedronGeometry(radius, 0);
+  g.add(
+    makeMesh(geo, mat, { scale: [1.55, 0.34, 0.34], cast: false }),
+    makeMesh(geo, mat, { scale: [0.34, 1.55, 0.34], cast: false }),
+    makeMesh(geo, mat, { scale: [0.34, 0.34, 1.55], cast: false })
+  );
+  return g;
+}
+
+export function buildLinearPendant(pos = [0, 2.35, 0], len = 1.15, rotY = 0) {
+  const g = new THREE.Group();
+  g.position.set(...pos);
+  g.rotation.y = rotY;
+  const dark = clayMat(0x28262b, { roughness: 0.42, metalness: 0.35 });
+  const wire = clayMat(0x524c50);
+  g.add(
+    makeMesh(new THREE.CylinderGeometry(0.008, 0.008, 0.5, 6), wire, { pos: [-len * 0.36, 0.25, 0], cast: false }),
+    makeMesh(new THREE.CylinderGeometry(0.008, 0.008, 0.5, 6), wire, { pos: [len * 0.36, 0.25, 0], cast: false }),
+    makeMesh(roundedBox(len, 0.055, 0.072, 0.018), dark, { pos: [0, 0, 0] }),
+    makeMesh(new THREE.BoxGeometry(len - 0.04, 0.016, 0.048), glowMat(0xffe8ba, 1.75), { pos: [0, -0.028, 0], cast: false })
+  );
+  return g;
+}
+
 export const DEFAULT_CAMERAS = {
-  overview: { azimuth: Math.PI / 4, polar: 0.96, radius: 13.5, target: [0, 0.92, 0], fov: 22 },
-  inside: { azimuth: Math.PI / 4 + 0.06, polar: 1.07, radius: 7.8, target: [0, 0.78, 0.14], fov: 28 },
-  table: { azimuth: Math.PI / 4 - 0.14, polar: 1.15, radius: 5.5, target: [0.15, 0.72, 0.28], fov: 30 },
+  overview: { azimuth: Math.PI / 4, polar: ISO_POLAR, radius: 14, halfH: 4.08, zoom: 1.0, target: [0.05, 1.28, 0.05] },
+  inside: { azimuth: Math.PI / 4 + 0.06, polar: 1.06, radius: 14, halfH: 4.08, zoom: 1.72, target: [0.04, 0.96, 0.08] },
+  table: { azimuth: Math.PI / 4 - 0.12, polar: 1.13, radius: 14, halfH: 4.08, zoom: 2.3, target: [0.16, 0.72, 0.28] },
 };

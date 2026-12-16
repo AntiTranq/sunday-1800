@@ -177,7 +177,7 @@ function initBackgroundSnow() {
       }
       ctx.beginPath();
       ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(255, 255, 255, ${f.alpha})`;
+      ctx.fillStyle = `rgba(255, 240, 224, ${f.alpha * 0.72})`;
       ctx.fill();
     }
   };
@@ -756,7 +756,7 @@ function renderResult(isSharedView) {
 
   const tgSummaryLines = [
     'Прошёл подбор места на воскресенье, 18:00:',
-    ...top3.map((v, i) => `${i + 1}. ${v.name} — ${v.rating}/5`),
+    ...top3.map((v, i) => `${i + 1}. ${v.name} · ${v.rating}/5`),
     comment ? `Комментарий: ${comment}` : null,
     `Полные ответы: ${shareUrl}`,
   ].filter(Boolean);
@@ -875,7 +875,7 @@ function renderResult(isSharedView) {
     const updatedUrl = buildShareUrl();
     const lines = [
       'Прошёл подбор места на воскресенье, 18:00:',
-      ...top3.map((v, i) => `${i + 1}. ${v.name} — ${v.rating}/5`),
+      ...top3.map((v, i) => `${i + 1}. ${v.name} · ${v.rating}/5`),
       state.comment.trim() ? `Комментарий: ${state.comment.trim()}` : null,
       `Полные ответы: ${updatedUrl}`,
     ].filter(Boolean);
