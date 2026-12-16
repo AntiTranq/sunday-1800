@@ -903,37 +903,85 @@ function buildPodpisnye() {
   scene.add(couple.group);
 
   const browser = buildStylizedCharacter({ sweaterColor: 0xb67264, pose: 'standing' });
-  browser.root.position.set(-1.13, 0, 0.18);
-  browser.root.rotation.y = 0.45;
+  browser.root.position.set(-1.19, 0, 0.18);
   const book = new THREE.Group();
-  book.position.set(0, 0.61, 0.22);
-  book.rotation.x = 0.54;
+  browser.bodyGroup.add(book);
+  const cloth = clayMat(0x196254);
   const paper = clayMat(0xffedc5);
-  book.add(makeMesh(roundedBox(0.42, 0.04, 0.27, 0.012), clayMat(0x255b62)),
-    makeMesh(roundedBox(0.40, 0.025, 0.25, 0.01), paper, { pos: [0, 0.03, 0] }));
-  const page = new THREE.Group();
-  page.position.y = 0.045;
-  page.add(makeMesh(roundedBox(0.19, 0.008, 0.24, 0.003), paper, { pos: [0.095, 0, 0] }));
-  book.add(page);
-  // A single book travels from the end of the shelf to the reader's hands and back.
+  box(book, cloth, [0.046, 0.214, 0.018], [0, 0, 0], 0.008);
 
-  scene.add(book);
+  // The covers and their page blocks rotate about the spine. Each grip is
+  // expressed in cover coordinates, so it travels with the book even on return.
+  const sides = [-1, 1].map(side => {
+    const cover = new THREE.Group();
+    cover.position.x = side * 0.021;
+    book.add(cover);
+    box(cover, cloth, [0.147, 0.214, 0.01], [side * 0.0735, 0, 0], 0.004);
+    box(cover, paper, [0.14, 0.202, 0.014], [side * 0.07, 0, -0.011], 0.004);
+    const arm = side < 0 ? browser.leftArm : browser.rightArmGroup;
+    const [sleeve, hand] = arm.children;
+    sleeve.visible = false;
+    const upper = makeMesh(new THREE.CylinderGeometry(0.045, 0.047, 1, 12), sleeve.material);
+    const lower = makeMesh(new THREE.CylinderGeometry(0.038, 0.045, 1, 12), sleeve.material);
+    const joint = makeMesh(new THREE.SphereGeometry(0.045, 12, 10), sleeve.material);
+    arm.add(upper, lower, joint);
+    return { side, cover, arm, upper, lower, joint, hand, rest: hand.position.clone() };
+  });
+  const page = new THREE.Group();
+  book.add(page);
+  box(page, paper, [0.15, 0.193, 0.003], [0.075, 0, 0], 0.001);
+  const up = new THREE.Vector3(0, 1, 0);
+  const origin = new THREE.Vector3();
+  const grip = new THREE.Vector3();
+  const bend = new THREE.Vector3();
+  const axis = new THREE.Vector3();
+  function link(mesh, from, to) {
+    axis.subVectors(to, from);
+    mesh.scale.y = axis.length();
+    mesh.position.lerpVectors(from, to, 0.5);
+    mesh.quaternion.setFromUnitVectors(up, axis.normalize());
+  }
   const ease = THREE.MathUtils.smoothstep;
   book.userData.animate = t => {
-    const u = (t + 0.5) % 8;
-    const reach = ease(u, 0.6, 1.4) - ease(u, 6.6, 7.4);
-    const pull = ease(u, 1.4, 2.15) - ease(u, 5.85, 6.6);
-    const turn = ease(u, 2.15, 3.15) - ease(u, 4.85, 5.85);
-    const yaw = -Math.PI / 2 + turn * 1.88;
-    browser.root.rotation.y = yaw;
-    const radius = 0.355 - 0.13 * pull;
-    book.position.set(-1.13 + radius * Math.sin(yaw), 0.827 - 0.187 * pull, 0.18 + radius * Math.cos(yaw));
-    book.rotation.set(1.57 - 1.04 * pull, yaw, 0, 'YXZ');
-    book.scale.x = 0.38 + 0.62 * turn;
-    page.rotation.z = Math.PI * ease(u, 3.45, 4.55);
-    browser.leftArm.rotation.x = browser.rightArmGroup.rotation.x = -1.45 * reach + 0.64 * pull;
-    browser.root.position.x = -1.13 - 0.088 * (reach - pull);
-    browser.headGroup.rotation.x = 0.08 + 0.32 * pull;
+    const u = t % 10;
+    const phase = Math.min(u, 10 - u);
+    const reach = ease(phase, 0.2, 1.05);
+    const pull = ease(phase, 1.1, 2.05);
+    const turn = ease(phase, 2.04, 3.25);
+    const open = ease(phase, 2.85, 3.8);
+    const flip = ease(u, 4.38, 5.42);
+    // Step clear before lowering the spine past the lip of the shelf.
+    const step = ease(phase, 1.16, 2.03);
+    browser.root.position.x = -1.19 + 0.115 * step;
+    browser.legs.forEach((leg, i) => {
+      const foot = ease(phase, 1.16 + i * 0.43, 1.6 + i * 0.43);
+      leg.rotation.x = (foot - step) * 0.33;
+      leg.position.y = 0.38 + 0.032 * Math.sin(Math.PI * foot);
+    });
+    browser.root.rotation.y = -Math.PI / 2 + 1.85 * turn;
+    browser.headGroup.rotation.x = 0.12 + 0.39 * turn;
+    browser.headGroup.rotation.y = 0.08 * Math.sin(t * 2.5) * turn;
+    book.position.set(0, 0.799 - 0.22 * ease(phase, 1.96, 2.86) + 0.016 * ease(phase, 1.1, 1.4),
+      0.439 - 0.081 * pull - 0.086 * ease(phase, 2.55, 3.18));
+    book.rotation.x = 0.93 * open;
+    const fold = Math.PI / 2 - 1.31 * open;
+    page.visible = open > 0.98;
+    page.position.z = -0.022;
+    page.rotation.y = fold + flip * (Math.PI - 2 * fold);
+    for (const {side, cover, arm, upper, lower, joint, hand, rest} of sides) {
+      cover.rotation.y = side * fold;
+      grip.set(side * 0.122, -0.066, 0.032).applyQuaternion(cover.quaternion)
+        .add(cover.position).applyQuaternion(book.quaternion).add(book.position).sub(arm.position);
+      hand.position.lerpVectors(rest, grip, reach);
+      // Bend the elbow outwards and down while keeping both sleeve segments connected.
+      axis.copy(hand.position).normalize();
+      bend.set(side * 0.48, -1, -0.2);
+      bend.addScaledVector(axis, -bend.dot(axis)).normalize();
+      joint.position.copy(hand.position).multiplyScalar(0.5)
+        .addScaledVector(bend, Math.sqrt(Math.max(0, 0.18 ** 2 - hand.position.lengthSq() / 4)));
+      link(upper, origin, joint.position);
+      link(lower, joint.position, hand.position);
+    }
   };
   scene.add(browser.root);
 
@@ -956,7 +1004,6 @@ function buildPodpisnye() {
     extraUpdates: [
       (t) => {
         barista.headGroup.rotation.y = Math.sin(t * 1.2) * 0.2;
-        browser.headGroup.rotation.y = 0.1 * Math.sin(t * 2);
       },
     ],
   });
@@ -1756,11 +1803,11 @@ function buildHroniki() {
   scene.add(buildRecessedWindow({ pos: [-1.96, 1.5, 0.65], width: 1.25, height: 1.4, frameColor: 0x2c2b2e, vistaTheme: 'spb_street' }));
 
   // Open birch bottle cubbies along tile wall + warm amber strip light + glossy colorful tincture bottles + white Nekrasov bust + long bronze & thick oak bar
-  addContactShadow(scene, 2.75, 0.85, 0.004, 'rect', 0.65);
+  addContactShadow(scene, 2.75, 0.62, 0.004, 'rect', 0.65).position.set(0.22, 0.004, -1.04);
   const birchWood = clayMat(0xb88b58, { roughness: 0.58 });
   scene.add(
-    makeMesh(roundedBox(2.65, 0.68, 0.58, 0.04), clayMat(0x5a4c3b, { roughness: 0.55, metalness: 0.28 }), { pos: [0.22, 0.34, -1.28] }),
-    makeMesh(roundedBox(2.75, 0.08, 0.68, 0.03), clayMat(0xa67c52, { roughness: 0.52 }), { pos: [0.22, 0.71, -1.28] }),
+    makeMesh(roundedBox(2.65, 0.68, 0.42, 0.04), clayMat(0x5a4c3b, { roughness: 0.55, metalness: 0.28 }), { pos: [0.22, 0.34, -1.04] }),
+    makeMesh(roundedBox(2.75, 0.08, 0.49, 0.03), clayMat(0xa67c52, { roughness: 0.52 }), { pos: [0.22, 0.71, -1.04] }),
     makeMesh(roundedBox(2.26, 0.42, 0.02, 0.005), glowMat(0xffd07a, 0.72), { pos: [0.22, 1.38, -1.96], cast: false })
   );
   for (const sy of [1.14, 1.4, 1.66]) {
@@ -1795,11 +1842,12 @@ function buildHroniki() {
 
   // Black leather bar stools + bartender
   for (let s = 0; s < 4; s++) {
-    scene.add(buildStool([-0.68 + s * 0.58, 0, -0.82], 0x2a292e, 0x222024));
+    scene.add(buildStool([-0.68 + s * 0.58, 0, -0.54], 0x2a292e, 0x222024));
   }
   const bartender = buildStylizedCharacter({ sweaterColor: 0x3b403c, apronColor: 0xebe4d8, pose: 'standing' });
   bartender.root.position.set(0.28, 0, -1.72);
   serviceShift(bartender, 0.85, 0.91);
+  bartender.root.name = "Hroniki bartender";
   const shaker = makeMesh(new THREE.CylinderGeometry(0.053, 0.04, 0.21, 14),
     clayMat(0xdce4ee, {metalness: 0.4, roughness: 0.25}), {pos: [0.018, -0.185, 0.18]});
   bartender.rightArmGroup.add(shaker);
