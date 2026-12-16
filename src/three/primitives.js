@@ -849,6 +849,7 @@ export function buildStylizedCharacter({
   pantsColor = 0x454a5e,
   shoeColor = 0xf5f0ea,
   hairColor = 0x2b232a,
+  beardColor = null,
   skinColor = 0xf5cfb8,
   scarfColor = null,
   beanieColor = null,
@@ -983,6 +984,25 @@ export function buildStylizedCharacter({
   });
   headGroup.add(makeMesh(new THREE.SphereGeometry(0.168, 28, 22), faceMat, { pos: [0, 0, 0], scale: [1.0, 1.02, 0.96] }));
 
+  if (beardColor != null) {
+    // Wrap the jaw, dipping below the smile and tapering into the sideburns.
+    const beard = new THREE.PlaneGeometry(1, 1, 64, 16);
+    const { position, uv } = beard.attributes;
+    for (let i = 0; i < position.count; i++) {
+      const a = (uv.getX(i) - 0.25) * Math.PI * 2;
+      const front = Math.cos(a);
+      const t = 1 - uv.getY(i);
+      const edge = 0.14 + 0.23 * front ** 2 + 1.12 * Math.max(0, -front) ** 2;
+      const angle = edge + (Math.PI / 2 - edge) * t;
+      const thickness = THREE.MathUtils.smoothstep(t, 0, 0.13);
+      const r = (0.164 + 0.015 * thickness) * Math.cos(angle);
+      position.setXYZ(i, r * Math.sin(a), -(0.167 + 0.018 * thickness) * Math.sin(angle),
+        r * front * 0.96 + 0.016 * t);
+    }
+    beard.computeVertexNormals();
+    headGroup.add(makeMesh(beard, clayMat(beardColor, { roughness: 0.86 })));
+  }
+
   // Ears + tiny clay nose button
   headGroup.add(
     makeMesh(new THREE.SphereGeometry(0.032, 12, 10), skMat, { pos: [-0.16, -0.01, 0], scale: [0.65, 1, 0.8] }),
@@ -1068,6 +1088,7 @@ export function buildCouple({
     collarColor: 0xf5f5fa,
     pantsColor: 0x3f4456,
     hairColor: 0xefd292,
+    beardColor: 0xc45b25,
     hairStyle: 'parted',
     scarfColor: outdoor ? 0xcad8f4 : null,
     beanieColor: outdoor ? 0x6779b5 : null,
