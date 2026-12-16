@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Дима × Антон · Воскресенье, 18:00</title>
+    <meta
+      name="description"
+      content="Персональный подбор локации в Петербурге на воскресенье 20 декабря, 18:00. Интерактивные 3D-комнатки, настройка вайба и шортлист."
+    />
+    <meta property="og:title" content="Дима × Антон · Воскресенье, 18:00" />
+    <meta
+      property="og:description"
+      content="Персональный подбор места в Питере от нашей компании: 4 вопроса и 12 живых 3D-комнат."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" content="#F6F5FB" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Golos+Text:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="ambient-bg" aria-hidden="true">
+      <div class="orb orb-1"></div>
+      <div class="orb orb-2"></div>
+      <div class="orb orb-3"></div>
+      <div class="orb orb-4"></div>
+      <canvas id="snow-bg-canvas"></canvas>
+    </div>
+
+    <div id="app"></div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
