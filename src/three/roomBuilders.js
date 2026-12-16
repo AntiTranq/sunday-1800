@@ -318,6 +318,12 @@ function buildSolaris() {
 // 2. СЕВКАБЕЛЬ ПОРТ (#354359) — Refs: sevkabel_1.jpg, sevkabel_2.jpg
 // Twilight ice rink with glowing hearts, orange slatted cedar overpass bridge, octagonal tree bench & ZSD pylon
 // ---------------------------------------------------------------------------
+function box(parent, color, dims, pos, radius = 0.02) {
+  const mesh = makeMesh(roundedBox(...dims, radius), color.isMaterial ? color : clayMat(color), {pos});
+  parent.add(mesh);
+  return mesh;
+}
+
 function buildSevkabel() {
   const { scene, detailGroup, setTarget, updateDetail, hearts } = createSceneBase('#354359', {
     skyColor: 0xbfd4f2,
@@ -355,18 +361,19 @@ function buildSevkabel() {
     makeMesh(new THREE.CylinderGeometry(0.04, 0.065, 2.25, 8), pylonMat, { pos: [-1.96, 1.12, -1.78], rot: [0, 0, -0.1] }),
     makeMesh(new THREE.CylinderGeometry(0.04, 0.065, 2.25, 8), pylonMat, { pos: [-1.58, 1.12, -1.78], rot: [0, 0, 0.1] }),
     makeMesh(roundedBox(0.32, 0.06, 0.06, 0.02), pylonMat, { pos: [-1.77, 1.7, -1.78] }),
-    makeMesh(roundedBox(1.45, 0.06, 0.08, 0.02), clayMat(0x8ea0b8), { pos: [-1.62, 0.48, -1.88] })
+    makeMesh(roundedBox(0.92, 0.06, 0.08, 0.02), clayMat(0x8ea0b8), { pos: [-1.87, 0.48, -1.88] })
   );
 
   // Iconic warm cedar-orange slatted wooden overpass bridge + open tunnel + neon "КАТОК У МОРЯ" bar!
   const cedar = clayMat(0xc86a3b, { roughness: 0.72 });
   const cedarDark = clayMat(0xa4522a, { roughness: 0.75 });
   const bridge = new THREE.Group();
-  bridge.position.set(0.1, 0, -1.62);
+  bridge.position.set(0.12, 0, -1.64);
+  bridge.scale.x = 0.89;
   // Left & right sloped wooden tiers + horizontal bridge top span over central walkway tunnel
   bridge.add(
-    makeMesh(roundedBox(0.92, 0.88, 0.58, 0.04), cedarDark, { pos: [-1.1, 0.44, 0] }),
-    makeMesh(roundedBox(0.92, 0.88, 0.58, 0.04), cedarDark, { pos: [1.1, 0.44, 0] }),
+    makeMesh(roundedBox(0.92, 0.68, 0.58, 0.04), cedarDark, { pos: [-1.1, 0.34, 0] }),
+    makeMesh(roundedBox(0.92, 0.68, 0.58, 0.04), cedarDark, { pos: [1.1, 0.34, 0] }),
     makeMesh(roundedBox(3.15, 0.34, 0.56, 0.04), cedarDark, { pos: [0, 0.84, 0] })
   );
   // Characteristic horizontal cedar slats across front facade & bridge railing
@@ -378,16 +385,20 @@ function buildSevkabel() {
   bridge.add(makeMesh(roundedBox(0.86, 0.09, 0.04, 0.02), glowMat(0xf47a92, 1.85), { pos: [0, 0.72, 0.32], cast: false }));
   scene.add(bridge);
 
-  // Concrete industrial Tsekh facade + cozy hot beverage counter on right
-  scene.add(
-    makeMesh(roundedBox(1.55, 2.05, 0.48, 0.08), clayMat(0x5c6372, { roughness: 0.78 }), { pos: [1.55, 1.02, -1.92] }),
-    makeMesh(roundedBox(0.45, 0.82, 0.05, 0.02), glowMat(0xffd284, 1.35), { pos: [1.22, 1.15, -1.67], cast: false }),
-    makeMesh(roundedBox(0.45, 0.82, 0.05, 0.02), glowMat(0xffd284, 1.35), { pos: [1.85, 1.15, -1.67], cast: false })
-  );
+  // The low brick pavilion sits behind the bridge, outside its footprint.
+  box(scene, 0x883f2c, [1.78, 1.67, 0.34], [1.28, 0.835, -2.13]);
+  box(scene, 0xffede1, [1.9, 0.09, 0.41], [1.28, 1.71, -2.13]);
+  for (let i = 0; i < 5; i++) {
+    box(scene, glowMat(0xffbb62, 0.9), [0.24, 0.4, 0.035], [0.62 + i * 0.33, 1.36, -1.94]);
+  }
+  for (const x of [-1.1, 1.1]) {
+    for (let i = 0; i < 7; i++) box(bridge, cedar, [0.1, 0.62, 0.04], [x + (i-3)*0.126, 0.34, 0.3]);
+  }
+  box(bridge, 0xffebdf, [3.18, 0.055, 0.61], [0, 1.14, 0]);
 
   // Signature octagonal wooden slatted tree island on the ice with winter branches & Moravian stars
   const planter = new THREE.Group();
-  planter.position.set(-0.62, 0.05, -0.32);
+  planter.position.set(-0.86, 0.05, -0.84);
   addContactShadow(planter, 0.86, 0.86, 0.004, 'circle', 0.45);
   planter.add(
     makeMesh(new THREE.CylinderGeometry(0.38, 0.32, 0.32, 8), cedar, { pos: [0, 0.16, 0] }),
@@ -399,6 +410,9 @@ function buildSevkabel() {
   );
   scene.add(planter);
 
+  for (const [x, y, z] of [[-1.3, 1.88, -1.1], [-1.3, 1.82, 1.4], [1.65, 1.92, -1.55], [1.65, 1.88, -1.2]]) {
+    box(scene, woodRail, [0.046, y, 0.046], [x, y / 2, z]);
+  }
   const f1 = buildFairyLights([[-1.3, 1.88, -1.1], [0.05, 1.62, -1.2], [1.65, 1.92, -1.55]], 0xffd284);
   const f2 = buildFairyLights([[-1.3, 1.82, 1.4], [0.25, 1.58, 0.35], [1.65, 1.88, -1.2]], 0xffd284);
   scene.add(f1.group, f2.group);
@@ -418,11 +432,20 @@ function buildSevkabel() {
   const skater = buildStylizedCharacter({ sweaterColor: 0xe28ea6, scarfColor: 0xf7efe4, beanieColor: 0x7688b8, pose: 'skating' });
   scene.add(skater.root);
 
-  detailGroup.add(
-    makeMesh(roundedBox(0.95, 0.28, 0.32, 0.05), woodRail, { pos: [-0.88, 0.14, 1.56] }),
-    makeMesh(roundedBox(0.92, 0.68, 0.45, 0.07), cedarDark, { pos: [1.52, 0.34, 1.42], rot: [0, -0.45, 0] }),
-    makeMesh(roundedBox(0.32, 0.14, 0.18, 0.04), glowMat(0xffe0a2, 1.3), { pos: [1.52, 0.8, 1.42], rot: [0, -0.45, 0] })
-  );
+  // A shared clock keeps the solo skater on the opposite stretch, even after tab suspension.
+  // The side-by-side pair follows the normal to the curve rather than facing the centre.
+  const glide = (root, a, solo) => {
+    const x = 0.5 + 0.91 * Math.cos(a) + 0.105 * Math.sin(2*a);
+    const z = 0.41 + 0.93 * Math.sin(a) + 0.11 * Math.cos(2*a);
+    const dx = -0.91 * Math.sin(a) + 0.21 * Math.cos(2*a);
+    const dz = 0.93 * Math.cos(a) - 0.22 * Math.sin(2*a);
+    // The solo skater cuts across the long bends instead of tracing the pair's tracks.
+    const drift = solo ? 0.16 * Math.sin(3*a) : 0;
+    const cut = solo ? 0.25 * Math.sin(a) ** 3 : 0;
+    root.position.set(x + drift, solo ? 0.05 : 0, z - cut);
+    root.rotation.y = Math.atan2(dx + (solo ? 0.48 * Math.cos(3*a) : 0),
+      dz - (solo ? 0.75 * Math.sin(a) ** 2 * Math.cos(a) : 0));
+  };
 
   const snow = buildSnowSystem({ count: 120, xRange: [-2.4, 2.4], yRange: [0.08, 3.4], zRange: [-2.4, 2.4] });
   scene.add(snow.group);
@@ -438,15 +461,11 @@ function buildSevkabel() {
       (t) => {
         f1.update(t);
         f2.update(t + 1.2);
-        const a = t * 0.76;
-        couple.group.position.set(0.45 + Math.cos(a) * 0.58, 0, 0.68 + Math.sin(a) * 0.48);
-        couple.group.rotation.y = -a;
+        const a = t * 0.68 + 0.17 * Math.sin(t * 1.36);
+        glide(couple.group, a, false);
         couple.midPos.set(couple.group.position.x, 1.18, couple.group.position.z);
-
         skateStride(skater, t + 1.4);
-        const b = a + Math.PI;
-        skater.root.position.set(0.48 + Math.cos(b) * 0.8, 0.05, 0.65 + Math.sin(b) * 0.66);
-        skater.root.rotation.y = -b;
+        glide(skater.root, a + Math.PI + 0.28 * Math.cos(a), true);
       },
     ],
   });
@@ -808,7 +827,10 @@ function buildPodpisnye() {
     addContactShadow(g, width + 0.25, 0.55, 0.004, 'rect', 0.6);
     g.add(makeMesh(roundedBox(width, 2.38, 0.3, 0.05), darkShelfMat, { pos: [0, 1.19, 0] }));
     for (let row = 0; row < 4; row++) {
-      g.add(buildBookCluster([-width * 0.38, 0.32 + row * 0.5, 0.09], 9, bookPalette));
+      const y = 0.16 + row * 0.51;
+      box(g, darkShelfMat, [1.65, 0.043, 0.23], [0, y, 0.21]);
+      g.add(buildBookCluster([-0.09, y+0.022, 0.2], 12, bookPalette));
+      if (row !== 1) g.add(buildBookCluster([-0.71, y+0.022, 0.2], 9, bookPalette));
     }
     scene.add(g);
   }
@@ -824,20 +846,24 @@ function buildPodpisnye() {
   const elev = new THREE.Group();
   elev.position.set(-0.78, 0, -1.68);
   addContactShadow(elev, 1.25, 0.65, 0.004, 'rect', 0.65);
-  elev.add(
-    makeMesh(roundedBox(1.06, 2.26, 0.46, 0.05), clayMat(0x94423e, { roughness: 0.72 }), { pos: [0, 1.13, 0] }),
-    makeMesh(roundedBox(0.56, 1.48, 0.04, 0.02), clayMat(0x3a322e, { metalness: 0.4 }), { pos: [0, 0.74, 0.23] }),
-    makeMesh(roundedBox(0.68, 0.36, 0.05, 0.02), clayMat(0xd4aa62, { metalness: 0.45 }), { pos: [0, 1.84, 0.23] })
-  );
-  // Sliding brass lift doors expose the lit cabin, then close again.
-  elev.add(makeMesh(roundedBox(0.55, 1.43, 0.02, 0.008), glowMat(0xffc478, 0.62), { pos: [0, 0.74, 0.26] }));
+  const burgundy = clayMat(0x8b3432);
+  const brass = clayMat(0xeab760, { metalness: 0.32 });
+  box(elev, burgundy, [1.22, 2.36, 0.09], [0, 1.18, -0.21]);
+  box(elev, 0x774129, [0.8, 1.75, 0.04], [0, 0.88, -0.14]);
+  box(elev, glowMat(0xffd28c, 0.84), [0.62, 1.28, 0.025], [0, 1.06, -0.108]);
+  box(elev, brass, [0.78, 0.06, 0.45], [0, 0.035, 0.055]);
+  box(elev, brass, [0.75, 0.04, 0.05], [0, 0.69, -0.05]);
+  box(elev, burgundy, [1.25, 0.57, 0.52], [0, 2.06, 0]);
+  box(elev, brass, [0.88, 0.08, 0.04], [0, 1.84, 0.27]);
+  const indicator = box(elev, glowMat(0xffcb76, 1), [0.24, 0.12, 0.04], [0, 2.07, 0.27]);
+  const opening = t => THREE.MathUtils.smoothstep(Math.sin(1.16*t), -0.46, 0.52);
+  indicator.userData.animate = t => { indicator.material.emissiveIntensity = 0.1 + 2 * opening(t); };
   for (const side of [-1, 1]) {
-    const door = makeMesh(roundedBox(0.275, 1.44, 0.04, 0.015), clayMat(0x803438), { pos: [0, 0.74, 0.3] });
-    door.add(makeMesh(roundedBox(0.024, 1.38, 0.016, 0.006), clayMat(0xdfaa52), { pos: [-side * 0.11, 0, 0.02] }));
-    door.userData.animate = t => {
-      door.position.x = side * (0.138 + 0.218 * THREE.MathUtils.smoothstep(Math.sin(t * 1.14), -0.28, 0.78));
-    };
-    elev.add(door);
+    box(elev, burgundy, [0.245, 1.8, 0.48], [side * 0.495, 0.9, 0]);
+    box(elev, brass, [0.035, 1.76, 0.04], [side * 0.39, 0.88, 0.256]);
+    const door = box(elev, 0x542531, [0.37, 1.72, 0.048], [side * 0.187, 0.91, 0.185]);
+    for (const x of [-0.14, 0, 0.14]) box(door, brass, [0.019, 1.66, 0.018], [x, 0, 0.026]);
+    door.userData.animate = t => { door.position.x = side * (0.187 + 0.18 * opening(t)); door.scale.x = 1 - 0.9 * opening(t); };
   }
   scene.add(elev);
 
@@ -867,7 +893,7 @@ function buildPodpisnye() {
   scene.add(barista.root);
 
   // Two tiered octagonal glowing Art-Deco lantern chandeliers (podpisnye_1.jpg signature lighting!)
-  scene.add(buildArtDecoChandelier([-0.55, 2.38, 0.15], 0.35), buildArtDecoChandelier([0.75, 2.38, -0.15], 0.35));
+  scene.add(buildArtDecoChandelier([-0.72, 2.58, 0.64], 0.35), buildArtDecoChandelier([1.38, 2.58, -0.4], 0.35));
 
   // Cozy coffee table + Anton & Dima reading with coffee & books
   scene.add(buildCurvedTable([0.2, 0, 0.72], { radius: 0.48, height: 0.54, topColor: 0xd9b892, legColor: 0x5c4234 }));
@@ -877,7 +903,7 @@ function buildPodpisnye() {
   scene.add(couple.group);
 
   const browser = buildStylizedCharacter({ sweaterColor: 0xb67264, pose: 'standing' });
-  browser.root.position.set(-1.18, 0, 0.65);
+  browser.root.position.set(-1.13, 0, 0.18);
   browser.root.rotation.y = 0.45;
   const book = new THREE.Group();
   book.position.set(0, 0.61, 0.22);
@@ -889,11 +915,25 @@ function buildPodpisnye() {
   page.position.y = 0.045;
   page.add(makeMesh(roundedBox(0.19, 0.008, 0.24, 0.003), paper, { pos: [0.095, 0, 0] }));
   book.add(page);
-  browser.root.add(book);
-  browser.leftArm.rotation.x = browser.rightArmGroup.rotation.x = -0.72;
+  // A single book travels from the end of the shelf to the reader's hands and back.
+
+  scene.add(book);
+  const ease = THREE.MathUtils.smoothstep;
   book.userData.animate = t => {
-    page.rotation.z = Math.PI * THREE.MathUtils.smoothstep(t % 3.8, 1, 2.35);
-    browser.root.rotation.y = 0.35 + Math.sin(t * 0.85) * 0.38;
+    const u = (t + 0.5) % 8;
+    const reach = ease(u, 0.6, 1.4) - ease(u, 6.6, 7.4);
+    const pull = ease(u, 1.4, 2.15) - ease(u, 5.85, 6.6);
+    const turn = ease(u, 2.15, 3.15) - ease(u, 4.85, 5.85);
+    const yaw = -Math.PI / 2 + turn * 1.88;
+    browser.root.rotation.y = yaw;
+    const radius = 0.355 - 0.13 * pull;
+    book.position.set(-1.13 + radius * Math.sin(yaw), 0.827 - 0.187 * pull, 0.18 + radius * Math.cos(yaw));
+    book.rotation.set(1.57 - 1.04 * pull, yaw, 0, 'YXZ');
+    book.scale.x = 0.38 + 0.62 * turn;
+    page.rotation.z = Math.PI * ease(u, 3.45, 4.55);
+    browser.leftArm.rotation.x = browser.rightArmGroup.rotation.x = -1.45 * reach + 0.64 * pull;
+    browser.root.position.x = -1.13 - 0.088 * (reach - pull);
+    browser.headGroup.rotation.x = 0.08 + 0.32 * pull;
   };
   scene.add(browser.root);
 
@@ -916,7 +956,7 @@ function buildPodpisnye() {
     extraUpdates: [
       (t) => {
         barista.headGroup.rotation.y = Math.sin(t * 1.2) * 0.2;
-        browser.headGroup.rotation.x = 0.36 + Math.sin(t * 1.65) * 0.13;
+        browser.headGroup.rotation.y = 0.1 * Math.sin(t * 2);
       },
     ],
   });
@@ -1158,12 +1198,19 @@ function buildTigerLily() {
     }
   }
 
-  // Open bar + steaming dim-sum steamer + chef
-  scene.add(makeMesh(roundedBox(0.65, 0.72, 1.15, 0.07), clayMat(0x3f544a), { pos: [-1.42, 0.36, -1.35] }));
+  // Keep the cook in the open aisle to the right of the steamer cart.
+  box(scene, 0x38534b, [0.65, 0.51, 0.92], [-1.48, 0.255, -1.31], 0.07);
+  box(scene, 0xe3c2a0, [0.7, 0.055, 0.98], [-1.48, 0.537, -1.31]);
+  for (let i = 0; i < 3; i++) {
+    scene.add(makeMesh(new THREE.CylinderGeometry(0.166, 0.166, 0.068, 24), clayMat(i === 1 ? 0xb47845 : 0xe1ae67),
+      {pos: [-1.37, 0.6 + i * 0.071, -1.22]}));
+  }
   const chef = buildStylizedCharacter({ sweaterColor: 0xf4eee4, apronColor: 0x456355, pose: 'standing' });
-  chef.root.position.set(-1.38, 0, -1.8);
+  chef.root.position.set(-0.84, 0, -1.34);
+  chef.root.rotation.y = -1.34;
+  chef.leftArm.rotation.x = -1.12;
   scene.add(chef.root);
-  const steam = buildSteamSystem([-1.32, 0.82, -1.12], 6);
+  const steam = buildSteamSystem([-1.37, 0.79, -1.22], 6);
   scene.add(steam.group);
 
   // Dark mahogany central diner booth bench + terrazzo table + burnt orange chairs + retro red-gold thermos (tigerlily_2.jpg!)
@@ -1208,7 +1255,8 @@ function buildTigerLily() {
     extraUpdates: [
       (t) => {
         steam.update(t);
-        chef.rightArmGroup.rotation.x = Math.sin(t * 2.8) * 0.34;
+        chef.rightArmGroup.rotation.x = -1.12 + Math.sin(t * 2.8) * 0.23;
+        chef.headGroup.rotation.y = Math.sin(t * 1.6) * 0.36;
       },
     ],
   });
@@ -1218,6 +1266,46 @@ function buildTigerLily() {
 // 8. CHANG (#474B3C) — Refs: chang_real_1.jpg, chang_real_2.jpg, chang_1.jpg
 // Zebra plywood columns, glossy lime totem, huge circular LED ticker chandelier over lime round table with fiddle-leaf fig, Tom Yum bowls
 // ---------------------------------------------------------------------------
+function stockedShelf(scene, x, y, z, width, count, wood) {
+  box(scene, wood, [width, 0.055, 0.25], [x, y, z]);
+  const colors = [0x397063, 0xb4543c, 0xe7c582, 0x586277];
+  for (let i = 0; i < count; i++) {
+    const px = x + (i - (count-1)/2) * (width - 0.12) / count;
+    const h = 0.16 + (i % 3) * 0.038;
+    const bottle = clayMat(colors[i % colors.length]);
+    scene.add(makeMesh(new THREE.CylinderGeometry(0.046, 0.054, h, 12), bottle, {pos: [px, y+0.028+h/2, z]}),
+      makeMesh(new THREE.CylinderGeometry(0.021, 0.024, 0.078, 10), bottle, {pos: [px, y+h+0.062, z]}));
+    box(scene, 0xffebbe, [0.066, 0.075, 0.012], [px, y+0.11, z+0.047], 0.004);
+  }
+}
+
+function inkLandscape() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 768;
+  canvas.height = 320;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#f7ebcc';
+  ctx.fillRect(0,0,768,320);
+  ctx.fillStyle = '#dd7541';
+  ctx.beginPath();
+  ctx.arc(538,90,49,0,Math.PI*2);
+  ctx.fill();
+  ['#cdcab2','#a5b1a0','#68877b','#365a55'].forEach((ink, i) => {
+    ctx.fillStyle = ink;
+    ctx.beginPath();
+    ctx.moveTo(0,320);
+    for (let x=0; x<=768; x+=3) {
+      const y = 105 + 50*i + 48*Math.sin(0.014*x+i*2) + 16*Math.cos(x*0.044+i) + 4*Math.sin(x*0.29);
+      ctx.lineTo(x,y);
+    }
+    ctx.lineTo(768,320);
+    ctx.fill();
+  });
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return clayMat(0xffffff, {map});
+}
+
 function buildChang() {
   const { scene, detailGroup, setTarget, updateDetail, hearts } = createSceneBase('#474B3C', {
     warmColor: 0xffd284,
@@ -1251,15 +1339,35 @@ function buildChang() {
   );
   scene.add(totem);
 
-  // Asian bakery & tea counter with woven cane screen
-  scene.add(
-    makeMesh(roundedBox(1.45, 0.72, 0.56, 0.06), clayMat(0xc0c975, { roughness: 0.45 }), { pos: [0.85, 0.36, -1.30] }),
-    makeMesh(roundedBox(0.95, 1.45, 0.06, 0.02), clayMat(0xc4a274, { roughness: 0.72 }), { pos: [-0.25, 0.72, -1.78] })
-  );
+  // Framed landscape and banquette along the windowless wall.
+  const oak = clayMat(0xb78251);
+  box(scene, oak, [0.08, 1.32, 2.58], [-1.93, 1.74, 0.36]);
+  const mural = makeMesh(new THREE.PlaneGeometry(2.47, 1.21), inkLandscape(),
+    {pos: [-1.884, 1.74, 0.36], rot: [0, Math.PI/2, 0]});
+  scene.add(mural);
+  box(scene, 0x825633, [0.5, 0.34, 2.54], [-1.69, 0.17, 0.36]);
+  box(scene, 0xe5bc77, [0.51, 0.11, 2.54], [-1.69, 0.395, 0.36], 0.05);
+  for (let i=0;i<9;i++) box(scene, 0xd19855, [0.15,0.49,0.27], [-1.88,0.69,-0.76+i*0.28],0.05);
+  box(scene, glowMat(0xffd496, 0.95), [0.12,0.035,2.57], [-1.81,2.44,0.36]);
+
+  // A low open service island leaves a full aisle on both sides.
+  box(scene, 0x47644c, [2.2,0.51,0.46], [0.55,0.255,-0.86],0.045);
+  box(scene, 0xe6c497, [2.3,0.067,0.57], [0.55,0.54,-0.86]);
+  for (let i=0;i<18;i++) box(scene, 0x9da95e, [0.052,0.44,0.04], [-0.47+i*0.12,0.27,-0.62]);
+  stockedShelf(scene,0.56,1.38,-1.83,2.33,10,oak);
+  stockedShelf(scene,0.56,1.98,-1.83,2.33,8,oak);
+  box(scene, glowMat(0xffdf93,1.15), [2.29,0.034,0.055], [0.56,1.93,-1.75]);
+  for (const x of [-0.66,1.79]) box(scene,zebraMat,[0.12,2.42,0.18],[x,1.21,-1.84]);
+  for (const x of [-0.24,1.31]) {
+    scene.add(buildPlatedFood([x,0.58,-0.84], 'buns',0.145));
+    scene.add(makeMesh(new THREE.SphereGeometry(0.185,20,10,0,Math.PI*2,0,Math.PI/2),
+      glassMat(0xffefcf,{opacity:0.24}),{pos:[x,0.59,-0.84]}));
+  }
   const waiter = buildStylizedCharacter({ sweaterColor: 0x3b403c, apronColor: 0xdfd8c8, pose: 'standing' });
-  waiter.root.position.set(0.74, 0, -1.79);
-  serviceShift(waiter, 0.72, 0.86);
-  scene.add(waiter.root);
+  waiter.root.position.set(0.04, 0, -1.51);
+  serviceShift(waiter, 1.05, 0.86);
+  scene.add(waiter.root, buildSculptedPlant([1.93,0,-0.7], {potColor:0xbc663b,scale:1.18}));
+  scene.add(buildStool([-0.76,0,1.24],0x797c6a,0x504b41),buildStool([-0.04,0,-0.16],0x797c6a,0x504b41));
 
   // Centerpiece: HUGE glossy lime-butter round table with central fiddle-leaf fig in concrete bowl + Circular LED ticker chandelier above (chang_real_1.jpg!)
   const limeTable = new THREE.Group();
@@ -1280,7 +1388,7 @@ function buildChang() {
   // Giant circular black LED ticker chandelier above lime table (FrontSide outer + opaque inner band)
   const ledTex = getLedTickerTex('ТОМ ЯМ • SANUK & SABAI • CHANG • ');
   const ledRing = new THREE.Group();
-  ledRing.position.set(-0.35, 2.26, 0.15);
+  ledRing.position.set(-0.62, 2.26, 0.42);
   ledRing.add(
     makeMesh(
       new THREE.CylinderGeometry(0.72, 0.72, 0.21, 42, 1, true),
@@ -1294,6 +1402,7 @@ function buildChang() {
     ),
     makeMesh(new THREE.TorusGeometry(0.7, 0.022, 8, 36), glowMat(0xffecb8, 1.9), { pos: [0, -0.07, 0], rot: [Math.PI / 2, 0, 0], cast: false })
   );
+  for (const x of [-0.63, 0.63]) box(ledRing, 0x423d32, [0.014,0.72,0.014], [x,0.46,0.33]);
   scene.add(ledRing);
   const tickerLight = new THREE.PointLight(0xff994a, 0.7, 2.35);
   ledRing.add(tickerLight);
@@ -1301,6 +1410,9 @@ function buildChang() {
     tickerLight.position.set(0.65 * Math.sin(t * 1.13), -0.22, 0.65 * Math.cos(t * 1.13));
   };
 
+  for (const x of [-0.9, 1.24]) {
+    box(scene, 0x4f4d42, [0.065,0.12,0.54], [x,2.72,-1.73]);
+  }
   // Foreground Anton & Dima over two steaming bowls of red Tom Yum + purple Anchan glass!
   scene.add(buildCurvedTable([0.92, 0, 0.85], { radius: 0.48, topColor: 0xd6b892, legColor: 0x705842 }));
   scene.add(
@@ -1319,9 +1431,9 @@ function buildChang() {
   const couple = buildCouple({ antonPos: [0.31, 0, 0.85], dimaPos: [1.53, 0, 0.85], cupColor: 0xffe8d1 });
   scene.add(couple.group);
 
-  detailGroup.add(
-    makeMesh(new THREE.CylinderGeometry(0.11, 0.11, 3.2, 16), clayMat(0xb8c0c8, { metalness: 0.55, roughness: 0.35 }), {
-      pos: [0.15, 2.72, -1.35],
+  scene.add(
+    makeMesh(new THREE.CylinderGeometry(0.11, 0.11, 3.7, 16), clayMat(0xb8c0c8, { metalness: 0.55, roughness: 0.35 }), {
+      pos: [-0.15, 2.72, -1.35],
       rot: [0, 0, Math.PI / 2],
     })
   );
@@ -1388,7 +1500,7 @@ function buildSlurp() {
   // Three curved tubes light up in sequence above the bowl.
   for (let i = 0; i < 3; i++) {
     const wave = new THREE.CatmullRomCurve3(Array.from({length: 9}, (_, k) =>
-      new THREE.Vector3(0.29 + i * 0.16 + 0.033 * Math.sin(k * 0.8), 2.32 + k * 0.042, -1.92)));
+      new THREE.Vector3(0.29 + i * 0.16 + 0.033 * Math.sin(k * 0.8), 2.17 + k * 0.048, -1.92)));
     const tube = makeMesh(new THREE.TubeGeometry(wave, 16, 0.021, 6, false),
       new THREE.MeshBasicMaterial({color: 0xffbd94}), {cast: false});
     tube.userData.animate = t => {
@@ -1398,22 +1510,43 @@ function buildSlurp() {
     scene.add(tube);
   }
   scene.add(
-    makeMesh(new THREE.SphereGeometry(0.24, 20, 14, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55), neonPink, { pos: [0.45, 1.9, -1.93], cast: false }),
-    makeMesh(roundedBox(0.46, 0.045, 0.04, 0.02), neonAmber, { pos: [0.45, 2.2, -1.93], rot: [0, 0, 0.24], cast: false }),
+    makeMesh(new THREE.SphereGeometry(0.34, 24, 16, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5), neonPink, { pos: [0.45, 2.04, -1.91], scale: [1,0.85,0.2], cast: false }),
+    makeMesh(roundedBox(0.76, 0.05, 0.04, 0.02), neonAmber, { pos: [0.45, 2.07, -1.90], cast: false }),
     buildFramedArt([1.65, 1.85, -1.98], 0, 0.48, 0.64, 0x26242c, 'ramen_brush')
   );
 
-  // Raw grey concrete + natural oak bar counter (slurp architecture) + chef
-  addContactShadow(scene, 2.55, 0.85, 0.004, 'rect', 0.62);
-  scene.add(
-    makeMesh(roundedBox(2.45, 0.66, 0.62, 0.06), clayMat(0x66646c, { roughness: 0.82 }), { pos: [0.25, 0.33, -1.25] }),
-    makeMesh(roundedBox(2.52, 0.07, 0.68, 0.03), clayMat(0xc49464, { roughness: 0.58 }), { pos: [0.25, 0.69, -1.25] })
-  );
+  // Open kitchen with a rail of paper lanterns, stacked bowls and a steaming stockpot.
+  const charcoal = clayMat(0x292633);
+  const oak = clayMat(0xc49464);
+  box(scene, 0x585460, [2.84,0.54,0.53], [0.18,0.27,-0.87],0.045);
+  box(scene, oak, [2.94,0.07,0.61], [0.18,0.575,-0.87]);
+  box(scene, glowMat(0xffac64,0.85), [2.72,0.028,0.04], [0.18,0.51,-0.587]);
+  for (let i=0;i<14;i++) box(scene, 0x744633, [0.08,0.42,0.045], [-1.12+i*0.2,0.23,-0.588]);
+  stockedShelf(scene,0.39,1.18,-1.83,2.56,10,charcoal);
+  box(scene,charcoal,[0.09,0.09,2.76],[-1.47,2.78,0.28]);
+  for (const z of [-0.91,1.32]) box(scene,charcoal,[0.53,0.065,0.065],[-1.73,2.78,z]);
+  for (let i=0;i<3;i++) {
+    const lantern = new THREE.Group();
+    lantern.position.set(-1.47,2.76,-0.75+i*1.01);
+    box(lantern,charcoal,[0.021,0.34,0.021],[0,-0.17,0]);
+    lantern.add(makeMesh(new THREE.SphereGeometry(0.17,18,12),glowMat(i===1?0xffdf9c:0xf14928,0.95),
+      {pos:[0,-0.55,0],scale:[1,1.48,1]}));
+    for (const h of [-0.31,-0.79]) lantern.add(makeMesh(new THREE.CylinderGeometry(0.092,0.092,0.056,12),charcoal,{pos:[0,h,0]}));
+    lantern.userData.animate = t => { lantern.rotation.x = Math.sin(2.4*t+i)*0.12; };
+    scene.add(lantern);
+  }
+  for (const x of [-0.9,1.26]) {
+    for (let j=0;j<4;j++) scene.add(makeMesh(new THREE.CylinderGeometry(0.133,0.084,0.068,18),
+      clayMat(j%2?0xf7ddbd:0x334b62), {pos:[x,0.645+j*0.046,-0.89]}));
+    scene.add(buildStool([x,0,-0.27],0xb34132,0x242129));
+  }
   const chef = buildStylizedCharacter({ sweaterColor: 0x2e313c, apronColor: 0xebe4d8, pose: 'standing' });
-  chef.root.position.set(0.3, 0, -1.78);
-  serviceShift(chef, -0.68, 1.14);
+  chef.root.position.set(0.53, 0, -1.52);
+  serviceShift(chef, -0.84, 1.14);
   scene.add(chef.root);
-  const steam = buildSteamSystem([0.08, 0.86, -1.2], 6);
+  scene.add(makeMesh(new THREE.CylinderGeometry(0.18,0.16,0.18,24),clayMat(0x87909a,{metalness:0.36}),{pos:[0.08,0.7,-0.93]}));
+  for (const side of [-1,1]) box(scene,charcoal,[0.1,0.044,0.055],[0.08+side*0.2,0.75,-0.93]);
+  const steam = buildSteamSystem([0.08, 0.79, -0.93], 6);
   scene.add(steam.group);
 
   // Anton & Dima at oak table with rich dark ramen bowls!
@@ -1426,12 +1559,12 @@ function buildSlurp() {
   const couple = buildCouple({ antonPos: [-0.42, 0, 0.62], dimaPos: [0.92, 0, 0.62], cupColor: 0x3a3c48 });
   scene.add(couple.group);
 
-  detailGroup.add(
-    makeMesh(roundedBox(1.38, 0.055, 0.24, 0.02), clayMat(0x886242), { pos: [0.45, 1.44, -1.86] }),
-    makeMesh(new THREE.CylinderGeometry(0.045, 0.045, 0.2, 10), clayMat(0x528870), { pos: [0.08, 1.56, -1.84] }),
-    makeMesh(new THREE.CylinderGeometry(0.045, 0.045, 0.22, 10), clayMat(0xe07e5e), { pos: [0.24, 1.57, -1.84] }),
-    buildPendantLamp([0.25, 2.38, 0.62], { shadeColor: 0x3b3a44, glowColor: 0xffc6a8 })
-  );
+  // Chopsticks rest across each bowl.
+  for (const x of [0.04,0.46]) {
+    scene.add(makeMesh(new THREE.SphereGeometry(0.04, 12, 8), clayMat(0xffefce), {pos:[x+0.067,0.682,0.57],scale:[1,0.43,1.25]}),
+      makeMesh(new THREE.SphereGeometry(0.022,10,8), clayMat(0xff9f26), {pos:[x+0.067,0.698,0.57],scale:[1,0.5,1]}));
+    for (const d of [-0.018,0.018]) box(scene,oak,[0.014,0.014,0.37],[x+d,0.689,0.62],0.005).rotation.y = 0.32;
+  }
 
   const snow = buildSnowSystem({ outsideRoomOnly: true, count: 90 });
   scene.add(snow.group);
@@ -1448,7 +1581,7 @@ function buildSlurp() {
         steam.update(t);
         steamTable.update(t + 0.7);
         neonPink.emissiveIntensity = 1.9 + Math.sin(t * 3.1) * 0.35;
-        chef.rightArmGroup.rotation.x = Math.sin(t * 2.7) * 0.34;
+        chef.rightArmGroup.rotation.x = -1.08 + Math.sin(t * 2.7) * 0.24;
       },
     ],
   });
