@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildBotanical } from './botanicals.js';
 import {
   DEFAULT_CAMERAS,
   addContactShadow,
@@ -829,7 +830,7 @@ function buildCoffee22() {
 
   scene.add(
     buildPendantLamp([0.25, 2.38, 0.56], { shadeColor: 0xe8ded0, glowColor: 0xffe4aa }),
-    buildSculptedPlant([1.76, 0, 1.54], { potColor: 0x8a6d56, leafColor: 0x528258 })
+    buildBotanical([1.76, 0, 1.54], 'cactus')
   );
 
   detailGroup.add(
@@ -1058,7 +1059,7 @@ function buildPodpisnye() {
   detailGroup.add(
     makeMesh(roundedBox(0.26, 0.04, 0.19, 0.012), clayMat(0xf5e9d8), { pos: [0.22, 0.6, 0.7], rot: [0, 0.25, 0] }),
     makeMesh(roundedBox(0.22, 0.036, 0.16, 0.012), clayMat(0x3b5c78), { pos: [0.29, 0.59, 0.56], rot: [0, -0.3, 0] }),
-    buildSculptedPlant([1.72, 0, 1.56], { potColor: 0xb87058, scale: 0.9 })
+    buildBotanical([1.72, 0, 1.56], 'lavender')
   );
 
   const snow = buildSnowSystem({ outsideRoomOnly: true, count: 85 });
@@ -1213,7 +1214,6 @@ function buildBerthold() {
   scene.add(visitor.root);
 
   detailGroup.add(
-    buildSculptedPlant([1.68, 0, 1.48], { potColor: 0x7a6a5c, leafColor: 0x4f7d58 }),
     buildPlatedFood([-0.95, 0.42, 0.65], 'latte', 0.1)
   );
 
@@ -1346,10 +1346,7 @@ function buildTigerLily() {
   const couple = buildCouple({ antonPos: [-0.35, 0, 0.58], dimaPos: [0.91, 0, 0.58], cupColor: 0xf4e8d8 });
   scene.add(couple.group);
 
-  scene.add(
-    buildSculptedPlant([1.72, 0, 1.48], { potColor: 0xc26e58, leafColor: 0x4c7e5a, scale: 1.04 }),
-    buildSculptedPlant([1.72, 0, -1.12], { potColor: 0x5c7c6c, scale: 0.85 })
-  );
+  scene.add(buildBotanical([1.72, 0, 1.48], 'tulips'));
 
   // Detail layer: iconic suspended white glowing oval tube ring overhead (tigerlily_2.jpg!)
   const tube = new THREE.Group();
@@ -1483,7 +1480,7 @@ function buildChang() {
   const waiter = buildStylizedCharacter({ sweaterColor: 0x3b403c, apronColor: 0xdfd8c8, pose: 'standing' });
   waiter.root.position.set(0.04, 0, -1.51);
   serviceShift(waiter, 1.05, 0.86);
-  scene.add(waiter.root, buildSculptedPlant([1.93,0,-0.7], {potColor:0xbc663b,scale:1.18}));
+  scene.add(waiter.root, buildBotanical([1.93,0,-0.7], 'snake'));
   scene.add(buildStool([-0.76,0,1.24],0x797c6a,0x504b41),buildStool([-0.04,0,-0.16],0x797c6a,0x504b41));
 
   // Centerpiece: HUGE glossy lime-butter round table with central fiddle-leaf fig in concrete bowl + Circular LED ticker chandelier above (chang_real_1.jpg!)
@@ -1854,7 +1851,7 @@ function buildCamorra() {
   scene.add(couple.group);
 
   const fl = buildFairyLights([[-1.9, 2.35, 1.1], [0.1, 2.15, 0.3], [1.9, 2.35, -1.3]], 0xffd584);
-  detailGroup.add(fl.group, buildSculptedPlant([1.72, 0, 1.55], { potColor: 0x7c463c, scale: 0.9 }));
+  detailGroup.add(fl.group, buildBotanical([1.93, 0, 0.62], 'lemon'));
 
   const snow = buildSnowSystem({ outsideRoomOnly: true, count: 90 });
   scene.add(snow.group);
@@ -2134,7 +2131,7 @@ function buildMkv() {
   const vinyl = buildVinylTurntable([1.35, 0.76, -1.48]);
   scene.add(vinyl.group);
   detailGroup.add(
-    buildSculptedPlant([1.72, 0, 1.48], { potColor: 0x8d4c62, scale: 0.9 }),
+    buildBotanical([1.72, 0, 1.48], 'daisies'),
     buildPendantLamp([0.3, 2.38, 0.56], { shadeColor: 0xc2707a, glowColor: 0xffd592 })
   );
 
