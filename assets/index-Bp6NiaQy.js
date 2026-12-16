@@ -3851,7 +3851,6 @@ void main() {
           </div>
         </section>
       </div>
-      <p class="hero-hint">Поводи мышкой по карточке или жми «Начать подбор»</p>
     </main>
   `,Ia(document.getElementById("hero-card"));const t=document.getElementById("hero-3d-canvas");tn.setHeroCanvas(t),document.getElementById("start-btn").addEventListener("click",()=>{ht.screen="calib",ht.calibIndex=0,bn()}),(e=document.getElementById("resume-btn"))==null||e.addEventListener("click",()=>{ht.screen="gallery",bn()})}function Hg(){const i=Ur[ht.calibIndex],t=ht.sliders[i.id],e=ht.calibIndex===Ur.length-1;Ir.innerHTML=`
     <main class="screen">
