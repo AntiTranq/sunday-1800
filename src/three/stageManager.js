@@ -1,16 +1,12 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { buildHeroScene, buildRoomById } from './roomBuilders.js';
+import { buildRoomById } from './roomBuilders.js';
 
 class StageManager {
   constructor() {
     this.renderer = null;
     this.envTex = null;
-    this.hero = null;
     this.heroCanvas = null;
-    this.heroCamera = new THREE.PerspectiveCamera(34, 2, 0.1, 40);
-    this.heroCamera.position.set(0, 0.15, 5.5);
-    this.heroCamera.lookAt(0, 0, 0);
 
     this.rooms = new Map();
     this.cardCanvases = new Map();
@@ -131,13 +127,9 @@ class StageManager {
 
   setHeroCanvas(canvas) {
     this.heroCanvas = canvas;
-    if (canvas && !this.hero) {
+    if (canvas) {
       this.ensureRenderer();
-      this.hero = buildHeroScene();
-      if (this.envTex) {
-        this.hero.scene.environment = this.envTex;
-        this.hero.scene.environmentIntensity = 0.8;
-      }
+      this.getOrBuildRoom('solaris').setDetailFactor(0);
     }
     this.start();
   }
@@ -375,38 +367,23 @@ class StageManager {
     const gridDt = Math.max(dt, 0.032);
     this.lastGridDraw = now;
 
-    // 2. Hero Canvas
-    if (this.heroCanvas && this.heroCanvas.isConnected && this.hero) {
-      const w = 640;
-      const h = 320;
+    // Reuse the gallery scene for the invitation and result.
+    const intro = this.heroCanvas?.isConnected;
+    const preview = intro ? this.heroCanvas : this.resultCanvas;
+    if (preview?.isConnected && (intro || this.resultRoomId)) {
+      const aspect = preview.clientWidth / Math.max(1, preview.clientHeight);
+      const h = 480;
+      const w = Math.max(1, Math.round(h * aspect));
       if (renderer.domElement.width !== w || renderer.domElement.height !== h) {
         renderer.setPixelRatio(1);
         renderer.setSize(w, h, false);
       }
-      this.heroCamera.aspect = this.heroCanvas.clientWidth / Math.max(1, this.heroCanvas.clientHeight);
-      this.heroCamera.updateProjectionMatrix();
-      this.hero.update(this.elapsed, gridDt);
-      renderer.setClearColor(0x000000, 0);
-      renderer.render(this.hero.scene, this.heroCamera);
-      this.blitToCanvas(this.heroCanvas);
-      return;
-    }
-
-    // 3. Result Preview Canvas
-    if (this.resultCanvas && this.resultCanvas.isConnected && this.resultRoomId) {
-      const w = 720;
-      const h = 405;
-      if (renderer.domElement.width !== w || renderer.domElement.height !== h) {
-        renderer.setPixelRatio(1);
-        renderer.setSize(w, h, false);
-      }
-      const room = this.getOrBuildRoom(this.resultRoomId);
-      room.setDetailFactor(0.8);
+      const room = this.getOrBuildRoom(intro ? 'solaris' : this.resultRoomId);
+      room.setDetailFactor(intro ? 0 : 0.8);
       room.update(this.elapsed, gridDt);
       const ov = room.cameraPresets.inside;
       const gentleAz = ov.azimuth + Math.sin(this.elapsed * 0.4) * 0.07;
-      const aspect = this.resultCanvas.clientWidth / Math.max(1, this.resultCanvas.clientHeight);
-      this.gridCamera.zoom = (ov.zoom ?? 1.72) * 0.84;
+      this.gridCamera.zoom = intro ? 2.1 : (ov.zoom ?? 1.72) * 0.84;
       this.updateOrthoAspect(this.gridCamera, ov.halfH ?? this.defaultHalfH, aspect);
       this.positionCameraFromSpherical(
         this.gridCamera,
@@ -415,7 +392,7 @@ class StageManager {
       );
       renderer.setClearColor(0x181314, 1);
       renderer.render(room.scene, this.gridCamera);
-      this.blitToCanvas(this.resultCanvas);
+      this.blitToCanvas(preview);
       return;
     }
 
