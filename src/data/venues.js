@@ -97,7 +97,7 @@ export const VENUES = [
   {
     id: 'solaris',
     name: 'Solaris Lab',
-    category: 'Кофейня под куполом',
+    category: 'Кофейня на крыше завода',
     address: 'Курляндская ул., 49',
     metro: 'м. Нарвская',
     hours: 'Вс 13:00–23:00',

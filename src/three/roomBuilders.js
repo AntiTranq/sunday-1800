@@ -338,84 +338,147 @@ function buildSevkabel() {
     outdoor: true,
   });
 
-  // Twilight icy skating rink pad + dark Gulf of Finland sea along left edge
-  scene.add(
-    makeMesh(roundedBox(3.4, 0.05, 3.55, 0.24), clayMat(0xb6cfe6, { roughness: 0.16, metalness: 0.14 }), { pos: [0.45, 0.025, 0.38] }),
-    makeMesh(roundedBox(0.92, 0.05, 4.35, 0.12), clayMat(0x263854, { roughness: 0.24 }), { pos: [-1.74, 0.02, 0] })
-  );
-  // Subtle glowing painted hearts under the ice surface (sevkabel_2.jpg!)
-  const heartMat = clayMat(0xe297a8, { emissive: 0xd97d92, emissiveIntensity: 0.28, roughness: 0.2 });
-  for (const [hx, hz] of [[-0.2, 1.15], [0.9, 1.4], [1.2, 0.2], [0.25, -0.25]]) {
-    scene.add(makeMesh(new THREE.CylinderGeometry(0.14, 0.14, 0.01, 14), heartMat, { pos: [hx, 0.052, hz], cast: false }));
+  // The rink has a low slatted perimeter, a stepped pedestrian bridge and a
+  // separate strip of the Gulf. Batch repeated rails, branches and lights.
+  const beams = [];
+  const lights = [];
+  const up = new THREE.Vector3(0,1,0);
+  const node = new THREE.Object3D();
+  function beam(a,b,w,color,depth=w) {
+    const start = new THREE.Vector3(...a);
+    const end = new THREE.Vector3(...b);
+    node.position.lerpVectors(start,end,0.5);
+    node.scale.set(w,start.distanceTo(end),depth);
+    node.quaternion.setFromUnitVectors(up,end.sub(start).normalize());
+    node.updateMatrix();
+    beams.push([node.matrix.clone(),color]);
+  }
+  function bulb(x,y,z,r=0.024) {
+    lights.push([new THREE.Matrix4().makeScale(r,r,r).setPosition(x,y,z),0xffcf81]);
+  }
+  function batch(items,geo,mat) {
+    const mesh = new THREE.InstancedMesh(geo,mat,items.length);
+    items.forEach(([matrix,color],i) => {
+      mesh.setMatrixAt(i,matrix);
+      mesh.setColorAt(i,new THREE.Color(color));
+    });
+    mesh.receiveShadow = mesh.castShadow = !mat.isMeshBasicMaterial;
+    scene.add(mesh);
   }
 
-  // Warm boardwalk rail + subtle ZSD cable-stayed bridge A-pylon rising cleanly within bounds
-  const woodRail = clayMat(0x7c543c);
-  scene.add(makeMesh(roundedBox(0.08, 0.07, 4.05, 0.025), woodRail, { pos: [-1.3, 0.42, 0] }));
-  for (let z = -1.75; z <= 1.75; z += 0.87) {
-    scene.add(makeMesh(roundedBox(0.075, 0.44, 0.075, 0.02), woodRail, { pos: [-1.3, 0.22, z] }));
+  const ice = document.createElement('canvas');
+  ice.width = ice.height = 512;
+  const ctx = ice.getContext('2d');
+  const dusk = ctx.createLinearGradient(0,0,350,512);
+  dusk.addColorStop(0,'#83a3c6');
+  dusk.addColorStop(0.52,'#d7e8f4');
+  dusk.addColorStop(1,'#93b7d0');
+  ctx.fillStyle = dusk;
+  ctx.fillRect(0,0,512,512);
+  ctx.strokeStyle = 'rgba(255,255,255,0.32)';
+  for (let i=0;i<130;i++) {
+    ctx.beginPath();
+    ctx.arc(i*79%512,i*47%512,35+i%85,i*2.7,i*2.7+1.65);
+    ctx.stroke();
   }
-  const pylonMat = clayMat(0xdfe6f2, { roughness: 0.55 });
-  scene.add(
-    makeMesh(roundedBox(0.68, 0.48, 0.44, 0.04), clayMat(0x888f9b, { roughness: 0.78 }), { pos: [-1.76, 0.24, -1.78] }),
-    makeMesh(new THREE.CylinderGeometry(0.04, 0.065, 2.25, 8), pylonMat, { pos: [-1.96, 1.12, -1.78], rot: [0, 0, -0.1] }),
-    makeMesh(new THREE.CylinderGeometry(0.04, 0.065, 2.25, 8), pylonMat, { pos: [-1.58, 1.12, -1.78], rot: [0, 0, 0.1] }),
-    makeMesh(roundedBox(0.32, 0.06, 0.06, 0.02), pylonMat, { pos: [-1.77, 1.7, -1.78] }),
-    makeMesh(roundedBox(0.92, 0.06, 0.08, 0.02), clayMat(0x8ea0b8), { pos: [-1.87, 0.48, -1.88] })
-  );
+  ctx.fillStyle = 'rgba(200,88,123,0.46)';
+  ctx.font = '44px serif';
+  for (const [x,y] of [[85,240],[310,91],[384,340],[152,427],[241,182],[172,105]]) ctx.fillText('♥',x,y);
+  const iceMap = new THREE.CanvasTexture(ice);
+  iceMap.colorSpace = THREE.SRGBColorSpace;
+  box(scene,0x93afc7,[3.46,0.048,3.55],[0.45,0.024,0.38]);
+  scene.add(makeMesh(new THREE.PlaneGeometry(3.43,3.52),clayMat(0xffffff,{map:iceMap,roughness:0.31}),
+    {pos:[0.45,0.05,0.38],rot:[-Math.PI/2,0,0],cast:false}));
+  box(scene,0x24425c,[0.95,0.05,4.35],[-1.77,0.02,0]);
+  for(let i=0;i<28;i++) {
+    const x=-2.16+(i*0.37)%0.73, z=-2+i*0.145;
+    beam([x,0.049,z],[x+0.12,0.049,z],0.009,i%3?0x537a92:0xe9b58e,0.014);
+  }
+  // Cable-stayed western bypass in the distance.
+  for(const z of [-1.47,1.08]) {
+    for(const side of [-1,1]) beam([-2.03+side*0.115,0.05,z],[-2.03+side*0.034,1.18,z],0.045,0xa5abb9);
+    for(let i=-3;i<=3;i++) if(i) beam([-2.0,1.13,z],[-2.0,0.42,z+i*0.22],0.011,0xb6bed0);
+  }
+  beam([-2.03,0.4,-2.14],[-2.03,0.4,2.1],0.15,0x9194a2,0.065);
+  for(let i=0;i<16;i++) bulb(-1.96,0.455,-2.04+0.269*i,0.015);
 
-  // Iconic warm cedar-orange slatted wooden overpass bridge + open tunnel + neon "КАТОК У МОРЯ" bar!
-  const cedar = clayMat(0xc86a3b, { roughness: 0.72 });
-  const cedarDark = clayMat(0xa4522a, { roughness: 0.75 });
-  const bridge = new THREE.Group();
-  bridge.position.set(0.12, 0, -1.64);
-  bridge.scale.x = 0.89;
-  // Left & right sloped wooden tiers + horizontal bridge top span over central walkway tunnel
-  bridge.add(
-    makeMesh(roundedBox(0.92, 0.68, 0.58, 0.04), cedarDark, { pos: [-1.1, 0.34, 0] }),
-    makeMesh(roundedBox(0.92, 0.68, 0.58, 0.04), cedarDark, { pos: [1.1, 0.34, 0] }),
-    makeMesh(roundedBox(3.15, 0.34, 0.56, 0.04), cedarDark, { pos: [0, 0.84, 0] })
-  );
-  // Characteristic horizontal cedar slats across front facade & bridge railing
-  for (let row = 0; row < 5; row++) {
-    const sy = 0.72 + row * 0.1;
-    bridge.add(makeMesh(roundedBox(3.18, 0.045, 0.04, 0.01), cedar, { pos: [0, sy, 0.295] }));
+  const timber=0xad542e, honey=0xd88043;
+  function rail(x,z,endX,endZ) {
+    for(let i=0;i<4;i++) {
+      const y=0.085+i*0.062;
+      beam([x,y,z],[endX,y,endZ],0.045,i%2?honey:timber,0.043);
+    }
+    for(let i=0;i<=8;i++) {
+      const px=x+(endX-x)*i/8,pz=z+(endZ-z)*i/8;
+      beam([px,0.04,pz],[px,0.31,pz],0.048,timber);
+    }
   }
-  // Glowing pink-coral neon bar ("КАТОК У МОРЯ") across bridge center
-  bridge.add(makeMesh(roundedBox(0.86, 0.09, 0.04, 0.02), glowMat(0xf47a92, 1.85), { pos: [0, 0.72, 0.32], cast: false }));
-  scene.add(bridge);
+  rail(-1.27,-1.34,-1.27,2.12);
+  rail(2.16,-1.34,2.16,2.12);
+  rail(-1.27,2.12,2.16,2.12);
+  const center=0.4;
+  box(scene,timber,[1.78,0.12,0.64],[center,1.04,-1.69]);
+  for(const side of [-1,1]) {
+    for(let i=0;i<8;i++){
+      const height=(8-i)*0.127;
+      box(scene,i%2?timber:honey,[0.124,height,0.62],[center+side*(0.95+i*0.122),height/2,-1.69],0.009);
+    }
+    for(const z of [-2,-1.38]) {
+      const x=center+side*0.86;
+      beam([x,0.04,z],[x,1.54,z],0.072,timber);
+      for(let j=0;j<7;j++){
+        const y=1.09+j*0.074;
+        beam([x,y,z],[x+side*1.01,y-1.024,z],0.044,honey,0.048);
+      }
+    }
+  }
+  for(const z of [-2,-1.38]) {
+    for(let i=0;i<7;i++) beam([-0.49,1.09+i*0.074,z],[1.29,1.09+i*0.074,z],0.046,honey);
+    beam([center,1.05,z],[center,1.56,z],0.046,timber);
+  }
+  const sign=document.createElement('canvas');
+  sign.width=512;sign.height=84;
+  const pen=sign.getContext('2d');
+  pen.fillStyle='#542423';pen.fillRect(0,0,512,84);
+  pen.fillStyle='#fff3dd';pen.shadowColor='#ff5573';pen.shadowBlur=14;
+  pen.font='bold 59px sans-serif';pen.textAlign='center';pen.fillText('КАТОК У МОРЯ',256,64);
+  const map=new THREE.CanvasTexture(sign);
+  map.colorSpace=THREE.SRGBColorSpace;
+  scene.add(makeMesh(new THREE.PlaneGeometry(1.52,0.25),new THREE.MeshBasicMaterial({map}),
+    {pos:[center,1.31,-1.335],cast:false}));
+  for(let i=0;i<13;i++) bulb(-0.41+i*0.135,0.966,-1.39);
 
-  // The low brick pavilion sits behind the bridge, outside its footprint.
-  box(scene, 0x883f2c, [1.78, 1.67, 0.34], [1.28, 0.835, -2.13]);
-  box(scene, 0xffede1, [1.9, 0.09, 0.41], [1.28, 1.71, -2.13]);
-  for (let i = 0; i < 5; i++) {
-    box(scene, glowMat(0xffbb62, 0.9), [0.24, 0.4, 0.035], [0.62 + i * 0.33, 1.36, -1.94]);
+  function grove(x,z,r,h) {
+    const bark=0x59413c;
+    for(let i=0;i<10;i++){
+      const a=i*Math.PI/5,b=(i+1)*Math.PI/5;
+      for(let j=0;j<4;j++){
+        const y=0.09+j*0.068;
+        beam([x+r*Math.cos(a),y,z+r*Math.sin(a)],[x+r*Math.cos(b),y,z+r*Math.sin(b)],0.042,j%2?honey:timber);
+      }
+    }
+    scene.add(makeMesh(new THREE.CylinderGeometry(r*0.94,r*0.94,0.07,10),clayMat(0xe4edf7),{pos:[x,0.265,z]}));
+    for(let i=0;i<3;i++){
+      const tx=x+(i-1)*r*0.48,tz=z+(i%2)*0.06;
+      const top=h*(i===1?1:0.82);
+      beam([tx,0.29,tz],[tx+(i-1)*0.09,top,tz],0.032,bark);
+      for(let j=0;j<8;j++){
+        const a=j*2.4+i, y=top*(0.43+j*0.063), bx=tx+(i-1)*0.09*(y-0.29)/(top-0.29);
+        const dx=Math.cos(a)*r*0.85,dz=Math.sin(a)*r*0.85;
+        beam([bx,y,tz],[bx+dx,y+0.27,tz+dz],0.018,bark);
+        beam([bx+dx*0.6,y+0.162,tz+dz*0.6],[bx+dx*0.58,y+0.34,tz+dz*0.58],0.01,bark);
+        if(j%2===0) bulb(bx+dx,y+0.27,tz+dz);
+      }
+    }
   }
-  for (const x of [-1.1, 1.1]) {
-    for (let i = 0; i < 7; i++) box(bridge, cedar, [0.1, 0.62, 0.04], [x + (i-3)*0.126, 0.34, 0.3]);
-  }
-  box(bridge, 0xffebdf, [3.18, 0.055, 0.61], [0, 1.14, 0]);
-
-  // Signature octagonal wooden slatted tree island on the ice with winter branches & Moravian stars
-  const planter = new THREE.Group();
-  planter.position.set(-0.86, 0.05, -0.84);
-  addContactShadow(planter, 0.86, 0.86, 0.004, 'circle', 0.45);
-  planter.add(
-    makeMesh(new THREE.CylinderGeometry(0.38, 0.32, 0.32, 8), cedar, { pos: [0, 0.16, 0] }),
-    makeMesh(new THREE.CylinderGeometry(0.05, 0.07, 1.48, 10), clayMat(0x5a463a), { pos: [0, 0.9, 0] }),
-    makeMesh(new THREE.CylinderGeometry(0.02, 0.03, 0.56, 8), clayMat(0x5a463a), { pos: [0.16, 1.35, 0.06], rot: [0.2, 0, -0.65] }),
-    makeMesh(new THREE.CylinderGeometry(0.02, 0.03, 0.52, 8), clayMat(0x5a463a), { pos: [-0.15, 1.25, -0.05], rot: [-0.2, 0, 0.62] }),
-    buildMoravianStar([0.28, 1.48, 0.12], 0.11, 0xffe08a),
-    buildMoravianStar([-0.24, 1.38, -0.08], 0.1, 0xffe08a)
-  );
-  scene.add(planter);
-
-  for (const [x, y, z] of [[-1.3, 1.88, -1.1], [-1.3, 1.82, 1.4], [1.65, 1.92, -1.55], [1.65, 1.88, -1.2]]) {
-    box(scene, woodRail, [0.046, y, 0.046], [x, y / 2, z]);
-  }
-  const f1 = buildFairyLights([[-1.3, 1.88, -1.1], [0.05, 1.62, -1.2], [1.65, 1.92, -1.55]], 0xffd284);
-  const f2 = buildFairyLights([[-1.3, 1.82, 1.4], [0.25, 1.58, 0.35], [1.65, 1.88, -1.2]], 0xffd284);
-  scene.add(f1.group, f2.group);
+  grove(-0.87,-0.83,0.285,2.35);
+  grove(0.5,0.41,0.173,1.62);
+  for(const [x,z] of [[-1.27,1.57],[2.16,-1.1],[-1.27,-1.1]]) beam([x,0.04,z],[x,2.07,z],0.034,0x55403a);
+  const f1=buildFairyLights([[-1.27,2.04,-1.1],[0.35,1.81,-1.1],[2.16,2.04,-1.1]],0xffc674);
+  const f2=buildFairyLights([[-1.27,2.04,1.57],[0.35,1.74,0.29],[2.16,2.04,-1.1]],0xffdc9e);
+  scene.add(f1.group,f2.group);
+  batch(beams,new THREE.BoxGeometry(1,1,1),clayMat(0xffffff));
+  batch(lights,new THREE.SphereGeometry(1,8,6),new THREE.MeshBasicMaterial());
 
   // Anton & Dima skating together + extra skater
   const couple = buildCouple({
@@ -435,10 +498,10 @@ function buildSevkabel() {
   // A shared clock keeps the solo skater on the opposite stretch, even after tab suspension.
   // The side-by-side pair follows the normal to the curve rather than facing the centre.
   const glide = (root, a, solo) => {
-    const x = 0.5 + 0.91 * Math.cos(a) + 0.105 * Math.sin(2*a);
-    const z = 0.41 + 0.93 * Math.sin(a) + 0.11 * Math.cos(2*a);
-    const dx = -0.91 * Math.sin(a) + 0.21 * Math.cos(2*a);
-    const dz = 0.93 * Math.cos(a) - 0.22 * Math.sin(2*a);
+    const x = 0.5 + 0.91 * Math.cos(a) + 0.055 * Math.sin(2*a);
+    const z = 0.41 + 0.93 * Math.sin(a) + 0.03 * Math.cos(2*a);
+    const dx = -0.91 * Math.sin(a) + 0.11 * Math.cos(2*a);
+    const dz = 0.93 * Math.cos(a) - 0.06 * Math.sin(2*a);
     // The solo skater cuts across the long bends instead of tracing the pair's tracks.
     const drift = solo ? 0.16 * Math.sin(3*a) : 0;
     const cut = solo ? 0.25 * Math.sin(a) ** 3 : 0;
@@ -799,6 +862,37 @@ function buildCoffee22() {
 // 5. «ПОДПИСНЫЕ ИЗДАНИЯ» + «ДЖО» (#4B3B3A) — Ref: podpisnye_1.jpg
 // Black/cream diamond checker floor, dark 2-story shelves + ladder, burgundy elevator + gold grille, Prussian blue tiled counter, Art-Deco octagonal lanterns
 // ---------------------------------------------------------------------------
+function articulatedArm(arm, side) {
+  const [sleeve, hand] = arm.children;
+  sleeve.visible = false;
+  const upper = makeMesh(new THREE.CylinderGeometry(0.045, 0.047, 1, 12), sleeve.material);
+  const lower = makeMesh(new THREE.CylinderGeometry(0.038, 0.045, 1, 12), sleeve.material);
+  const joint = makeMesh(new THREE.SphereGeometry(0.045, 12, 10), sleeve.material);
+  arm.add(upper, lower, joint);
+  const up = new THREE.Vector3(0, 1, 0);
+  const origin = new THREE.Vector3();
+  const bend = new THREE.Vector3();
+  const axis = new THREE.Vector3();
+  function link(mesh, from, to) {
+    axis.subVectors(to, from);
+    mesh.scale.y = axis.length();
+    mesh.position.lerpVectors(from, to, 0.5);
+    mesh.quaternion.setFromUnitVectors(up, axis.normalize());
+  }
+  const rest = hand.position.clone();
+  return (target, amount = 1) => {
+    hand.position.lerpVectors(rest, target, amount);
+    // Bend the elbow outwards and down while keeping both sleeve segments connected.
+    axis.copy(hand.position).normalize();
+    bend.set(side * 0.48, -1, -0.2);
+    bend.addScaledVector(axis, -bend.dot(axis)).normalize();
+    joint.position.copy(hand.position).multiplyScalar(0.5)
+      .addScaledVector(bend, Math.sqrt(Math.max(0, 0.18 ** 2 - hand.position.lengthSq() / 4)));
+    link(upper, origin, joint.position);
+    link(lower, joint.position, hand.position);
+  };
+}
+
 function buildPodpisnye() {
   const { scene, detailGroup, setTarget, updateDetail, hearts } = createSceneBase('#4B3B3A', {
     warmColor: 0xffca84,
@@ -919,28 +1013,12 @@ function buildPodpisnye() {
     box(cover, cloth, [0.147, 0.214, 0.01], [side * 0.0735, 0, 0], 0.004);
     box(cover, paper, [0.14, 0.202, 0.014], [side * 0.07, 0, -0.011], 0.004);
     const arm = side < 0 ? browser.leftArm : browser.rightArmGroup;
-    const [sleeve, hand] = arm.children;
-    sleeve.visible = false;
-    const upper = makeMesh(new THREE.CylinderGeometry(0.045, 0.047, 1, 12), sleeve.material);
-    const lower = makeMesh(new THREE.CylinderGeometry(0.038, 0.045, 1, 12), sleeve.material);
-    const joint = makeMesh(new THREE.SphereGeometry(0.045, 12, 10), sleeve.material);
-    arm.add(upper, lower, joint);
-    return { side, cover, arm, upper, lower, joint, hand, rest: hand.position.clone() };
+    return { side, cover, arm, pose: articulatedArm(arm, side) };
   });
   const page = new THREE.Group();
   book.add(page);
   box(page, paper, [0.15, 0.193, 0.003], [0.075, 0, 0], 0.001);
-  const up = new THREE.Vector3(0, 1, 0);
-  const origin = new THREE.Vector3();
   const grip = new THREE.Vector3();
-  const bend = new THREE.Vector3();
-  const axis = new THREE.Vector3();
-  function link(mesh, from, to) {
-    axis.subVectors(to, from);
-    mesh.scale.y = axis.length();
-    mesh.position.lerpVectors(from, to, 0.5);
-    mesh.quaternion.setFromUnitVectors(up, axis.normalize());
-  }
   const ease = THREE.MathUtils.smoothstep;
   book.userData.animate = t => {
     const u = t % 10;
@@ -968,19 +1046,11 @@ function buildPodpisnye() {
     page.visible = open > 0.98;
     page.position.z = -0.022;
     page.rotation.y = fold + flip * (Math.PI - 2 * fold);
-    for (const {side, cover, arm, upper, lower, joint, hand, rest} of sides) {
+    for (const {side, cover, arm, pose} of sides) {
       cover.rotation.y = side * fold;
       grip.set(side * 0.122, -0.066, 0.032).applyQuaternion(cover.quaternion)
         .add(cover.position).applyQuaternion(book.quaternion).add(book.position).sub(arm.position);
-      hand.position.lerpVectors(rest, grip, reach);
-      // Bend the elbow outwards and down while keeping both sleeve segments connected.
-      axis.copy(hand.position).normalize();
-      bend.set(side * 0.48, -1, -0.2);
-      bend.addScaledVector(axis, -bend.dot(axis)).normalize();
-      joint.position.copy(hand.position).multiplyScalar(0.5)
-        .addScaledVector(bend, Math.sqrt(Math.max(0, 0.18 ** 2 - hand.position.lengthSq() / 4)));
-      link(upper, origin, joint.position);
-      link(lower, joint.position, hand.position);
+      pose(grip, reach);
     }
   };
   scene.add(browser.root);
@@ -1676,41 +1746,55 @@ function buildCamorra() {
     makeMesh(roundedBox(0.26, 0.24, 1.62, 0.02), rawConcrete, { pos: [-0.62, 2.52, -1.2] })
   );
 
-  // Open kitchen counter w/ green-and-white gingham valance/skirt & stacked Mutti red-tomato cans clearly visible right of pillar!
-  const greenGingham = clayMat(0xffffff, { map: getGinghamTex('#4e7c58', '#f4ede2'), roughness: 0.82 });
-  scene.add(
-    makeMesh(roundedBox(1.55, 0.72, 0.56, 0.06), clayMat(0x2c2426), { pos: [-1.18, 0.36, -1.48] }),
-    makeMesh(roundedBox(0.68, 0.42, 0.04, 0.01), greenGingham, { pos: [-0.78, 0.34, -1.19] }),
-    makeMesh(roundedBox(0.58, 0.28, 0.04, 0.01), greenGingham, { pos: [-0.88, 1.68, -1.62] })
-  );
-  // Pyramid stack of red Mutti tomato cans clearly visible on right side of bar counter
-  const tomatoMat = clayMat(0xd43d36, { roughness: 0.38 });
-  for (const [cx, cy] of [[-0.8, 0.78], [-0.68, 0.78], [-0.56, 0.78], [-0.74, 0.89], [-0.62, 0.89], [-0.68, 1.0]]) {
-    scene.add(makeMesh(new THREE.CylinderGeometry(0.045, 0.045, 0.11, 12), tomatoMat, { pos: [cx, cy, -1.32] }));
+  // A low pastry bench leaves a clear aisle between its rear edge and the wall.
+  const gingham = clayMat(0xffffff, {map: getGinghamTex('#4e7c58', '#f4ede2')});
+  box(scene, 0x412d26, [1.84,0.46,0.46], [-0.56,0.23,-1.23]);
+  box(scene, 0xb7794f, [1.9,0.055,0.51], [-0.56,0.4875,-1.23]);
+  box(scene, gingham, [1.7,0.36,0.025], [-0.56,0.25,-0.99]);
+  box(scene, gingham, [0.8,0.26,0.06], [-1.12,1.68,-1.91]);
+  const tomatoMat = clayMat(0xd43d36);
+  for (let row=0; row<3; row++) {
+    for (let i=0; i<3-row; i++) {
+      const x = -1.26 + 0.13*i + 0.065*row;
+      scene.add(makeMesh(new THREE.CylinderGeometry(0.055,0.055,0.135,14),tomatoMat,
+        {pos:[x,0.583+0.136*row,-1.25]}));
+    }
   }
 
-  // Wood-fired dome pizza oven + bartender + gold mirror & wood banquette bench on right wall (camorra_1.jpg)
+  // Hollow vaulted oven. The arch is a continuous shell, open at the front.
   const oven = new THREE.Group();
-  oven.position.set(1.38, 0, -1.42);
+  oven.position.set(1.33, 0, -1.42);
+  oven.rotation.y = 0.36;
   addContactShadow(oven, 1.15, 1.15, 0.004, 'circle', 0.68);
-  oven.add(
-    makeMesh(roundedBox(0.95, 0.68, 0.82, 0.08), clayMat(0x6e544c), { pos: [0, 0.34, 0] }),
-    makeMesh(new THREE.SphereGeometry(0.44, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), clayMat(0xc4826e), { pos: [0, 0.68, 0] }),
-    makeMesh(new THREE.CylinderGeometry(0.09, 0.1, 1.0, 12), clayMat(0x4b4244), { pos: [0, 1.38, -0.05] })
-  );
-  const mouth = makeMesh(roundedBox(0.65, 0.39, 0.14, 0.07), clayMat(0x331b18), { pos: [0, 0.76, 0.392] });
-  oven.add(mouth);
-  const firelight = new THREE.PointLight(0xff7527, 0.6, 2.35);
-  firelight.position.set(0, 0.82, 0.67);
+  box(oven, 0x694139,[1.02,0.55,0.84],[0,0.275,0],0.06);
+  box(oven, 0x39211d,[1.06,0.065,0.94],[0,0.58,0.02]);
+  const arch = new THREE.Shape();
+  arch.moveTo(-0.49,0);
+  arch.lineTo(-0.49,0.12);
+  arch.absarc(0,0.12,0.49,Math.PI,0,true);
+  arch.lineTo(0.49,0);
+  arch.lineTo(0.35,0);
+  arch.lineTo(0.35,0.12);
+  arch.absarc(0,0.12,0.35,0,Math.PI,false);
+  arch.lineTo(-0.35,0);
+  arch.closePath();
+  oven.add(makeMesh(new THREE.ExtrudeGeometry(arch,{depth:0.72,bevelSize:0.014,bevelThickness:0.014,
+    bevelSegments:3,curveSegments:20}),clayMat(0xb55a39),{pos:[0,0.61,-0.33]}),
+    makeMesh(new THREE.CylinderGeometry(0.085,0.105,0.76,16),clayMat(0x443938),{pos:[0,1.56,-0.1]}));
+  box(oven,0x211616,[0.76,0.38,0.07],[0,0.805,-0.3]);
+  oven.add(makeMesh(new THREE.CircleGeometry(0.37,32,0,Math.PI),clayMat(0x211616),{pos:[0,0.73,-0.255]}));
+  box(oven,0x472721,[0.56,0.075,0.19],[0,0.65,0.135]);
+  const firelight = new THREE.PointLight(0xff7527, 0.6, 1.35);
+  firelight.position.set(0, 0.79, 0.22);
   oven.add(firelight);
-  for (let i = 0; i < 5; i++) {
-    const flame = makeMesh(new THREE.ConeGeometry(0.08, 0.22, 12),
-      glowMat(i % 2 ? 0xffb22d : 0xff5418, 1.75), {cast: false});
-    flame.geometry.translate(0, 0.11, 0);
-    flame.position.set((i - 2) * 0.105, 0.61, 0.47 + (i % 2) * 0.035);
+  for (let i=0; i<5; i++) {
+    const flame = makeMesh(new THREE.ConeGeometry(0.068,0.21,12),
+      glowMat(i%2 ? 0xffb22d : 0xff5418,1.75),{cast:false});
+    flame.geometry.translate(0,0.105,0);
+    flame.position.set((i-2)*0.097,0.68,0.11+(i%2)*0.064);
     flame.userData.animate = t => {
-      flame.scale.y = 0.92 + 0.33 * Math.sin(t * 6 + i * 2) + 0.2 * Math.sin(t * 11 + i);
-      flame.rotation.z = 0.23 * Math.cos(t * 5 + i);
+      flame.scale.y = (1-0.09*Math.abs(i-2))*(1+0.32*Math.sin(t*6+i*2)+0.2*Math.sin(t*11+i));
+      flame.rotation.z = 0.17*Math.cos(t*5+i);
     };
     oven.add(flame);
   }
@@ -1725,9 +1809,32 @@ function buildCamorra() {
   );
   scene.add(mirrorGroup);
 
-  const bartender = buildStylizedCharacter({ sweaterColor: 0x2c2e34, apronColor: 0xf4e8d8, pose: 'standing' });
-  bartender.root.position.set(-1.12, 0, -1.82);
-  scene.add(bartender.root);
+  const cook = buildStylizedCharacter({sweaterColor:0x2c2e34,apronColor:0xf4e8d8,pose:'standing'});
+  cook.root.position.set(-0.06,0,-1.72);
+  scene.add(cook.root);
+  const dough = makeMesh(new THREE.CylinderGeometry(0.143,0.15,0.022,32),clayMat(0xffdd9c),
+    {pos:[-0.06,0.526,-1.38]});
+  const pin = new THREE.Group();
+  pin.add(makeMesh(new THREE.CylinderGeometry(0.042,0.042,0.29,20),clayMat(0xcd864b),{rot:[0,0,Math.PI/2]}),
+    makeMesh(new THREE.CylinderGeometry(0.016,0.016,0.46,12),clayMat(0x673a23),{rot:[0,0,Math.PI/2]}));
+  scene.add(pin,dough);
+  const hands = [cook.leftArm,cook.rightArmGroup].map((arm,i) => {
+    const side = i ? 1 : -1;
+    return {pose:articulatedArm(arm,side), target:new THREE.Vector3(side*0.04,-0.045,0)};
+  });
+  pin.userData.animate = t => {
+    const push = (1 - Math.cos(3.55*t))/2;
+    const reach = 0.278 + 0.101*push;
+    pin.position.set(-0.06,0.579,-1.72+reach);
+    pin.rotation.x = reach/0.042;
+    dough.scale.z = 0.78+0.14*push;
+    cook.headGroup.rotation.x = 0.35+0.12*push;
+    cook.headGroup.rotation.y = Math.sin(t*1.1)*0.23;
+    for (const {pose,target} of hands) {
+      target.z = reach-0.01;
+      pose(target);
+    }
+  };
 
   // Foreground red-and-white checkered tablecloth table (camorra_1.jpg!), pepperoni pizza & oak barrel!
   const checkMat = clayMat(0xffffff, { map: getGinghamTex('#c8443a', '#f7efe4'), roughness: 0.8 });
@@ -1764,7 +1871,6 @@ function buildCamorra() {
         fl.update(t);
         lights.warm.intensity = 1.85 + Math.sin(t * 7.8) * 0.28;
         firelight.intensity = 0.68 + 0.18 * Math.sin(t * 7) + 0.12 * Math.sin(t * 12);
-        bartender.rightArmGroup.rotation.x = Math.sin(t * 2.0) * 0.3;
       },
     ],
   });
