@@ -991,6 +991,12 @@ export function buildStylizedCharacter({
   );
 
   if (beanieColor) {
+    // Leave a little hair visible below the knitted brim.
+    headGroup.add(
+      makeMesh(new THREE.SphereGeometry(0.174, 24, 12, 0, Math.PI * 2, 1.12, 0.87), hrMat, {
+        pos: [0, 0.012, -0.015], rot: [-0.53, 0, 0],
+      })
+    );
     const bMat = clayMat(beanieColor, { roughness: 0.88 });
     headGroup.add(
       makeMesh(new THREE.SphereGeometry(0.175, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.56), bMat, { pos: [0, 0.028, -0.01], rot: [-0.18, 0, 0] }),
@@ -1061,7 +1067,7 @@ export function buildCouple({
     sweaterColor: 0x7688c2,
     collarColor: 0xf5f5fa,
     pantsColor: 0x3f4456,
-    hairColor: 0x5c4235,
+    hairColor: 0xefd292,
     hairStyle: 'parted',
     scarfColor: outdoor ? 0xcad8f4 : null,
     beanieColor: outdoor ? 0x6779b5 : null,
