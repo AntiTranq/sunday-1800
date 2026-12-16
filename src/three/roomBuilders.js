@@ -1645,14 +1645,29 @@ function buildMkv() {
   addContactShadow(piano, 1.2, 0.72, 0.004, 'rect', 0.6);
   piano.add(
     makeMesh(roundedBox(1.02, 1.08, 0.45, 0.06), clayMat(0x4b3032), { pos: [0, 0.54, 0] }),
-    makeMesh(roundedBox(0.92, 0.06, 0.22, 0.02), clayMat(0xf5eee4), { pos: [0, 0.72, 0.22] })
+    makeMesh(roundedBox(0.92, 0.06, 0.22, 0.02), clayMat(0xf5eee4), { pos: [0, 0.565, 0.22] })
   );
   scene.add(piano);
 
   const pianist = buildStylizedCharacter({ sweaterColor: 0x8d4c62, pose: 'seated' });
-  pianist.root.position.set(-1.05, 0, -1.1);
-  pianist.root.rotation.y = Math.PI + Math.PI / 5;
-  scene.add(pianist.root);
+  pianist.root.position.set(0, 0, 0.54);
+  pianist.root.rotation.y = Math.PI;
+  piano.add(pianist.root);
+
+  const bench = new THREE.Group();
+  bench.position.z = pianist.root.position.z;
+  const walnut = clayMat(0x4b3032);
+  bench.add(
+    makeMesh(roundedBox(0.56, 0.08, 0.31, 0.035), clayMat(0xbc7848), { pos: [0, 0.24, 0] }),
+    makeMesh(roundedBox(0.52, 0.045, 0.28, 0.012), walnut, { pos: [0, 0.18, 0] })
+  );
+  for (const x of [-0.22, 0.22]) {
+    for (const z of [-0.10, 0.10]) {
+      bench.add(makeMesh(roundedBox(0.048, 0.17, 0.048, 0.009), walnut, { pos: [x, 0.085, z] }));
+    }
+  }
+  addContactShadow(bench, 0.66, 0.4, 0.004, 'rect', 0.55);
+  piano.add(bench);
 
   // Anton & Dima at cozy dark oak salon table w/ coffee, wine & candle
   scene.add(buildCurvedTable([0.3, 0, 0.56], { radius: 0.48, topColor: 0x9c6e4b, legColor: 0x3b2c2a }));
@@ -1686,8 +1701,9 @@ function buildMkv() {
       (t, dt) => {
         steam.update(t);
         vinyl.disc.rotation.y += dt * 2.2;
-        pianist.bodyGroup.rotation.z = Math.sin(t * 2.0) * 0.08;
-        pianist.rightArmGroup.rotation.x = -0.3 + Math.sin(t * 4.0) * 0.16;
+        pianist.headGroup.rotation.z = Math.sin(t * 2.0) * 0.08;
+        pianist.leftArm.rotation.x = -1.15 + Math.sin(t * 4.0) * 0.05;
+        pianist.rightArmGroup.rotation.x = -1.02 - Math.sin(t * 4.0) * 0.05;
       },
     ],
   });
