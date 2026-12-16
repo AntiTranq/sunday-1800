@@ -838,14 +838,6 @@ export function getWindowVistaTex(theme = 'spb_street') {
     }
   }
 
-  // Falling snowflakes in vista
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-  for (let i = 0; i < 24; i++) {
-    ctx.beginPath();
-    ctx.arc((i * 47 + 19) % 246 + 5, (i * 61 + 13) % 290 + 10, 1.8 + (i % 3) * 0.8, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
   const tex = toTex(c, true);
   cache.set(key, tex);
   return tex;

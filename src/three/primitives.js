@@ -531,6 +531,14 @@ export function buildTableLamp(
 export function buildPendantLamp(pos = [0, 2.45, 0], { shadeColor = 0xf4c884, glowColor = 0xffe8ba, cordLen = 0.6 } = {}) {
   const g = new THREE.Group();
   g.position.set(...pos);
+  const suspension = new THREE.Group();
+  suspension.position.set(...pos);
+  suspension.position.y += cordLen + 0.18;
+  g.position.set(0, -cordLen - 0.18, 0);
+  suspension.add(g);
+  suspension.userData.animate = t => {
+    suspension.rotation.z = 0.115 * Math.sin(2.3 * t + pos[2]) + 0.03 * Math.sin(3.4 * t);
+  };
   const bellPts = [
     new THREE.Vector2(0, 0.19),
     new THREE.Vector2(0.045, 0.185),
@@ -545,7 +553,7 @@ export function buildPendantLamp(pos = [0, 2.45, 0], { shadeColor = 0xf4c884, gl
     makeMesh(new THREE.LatheGeometry(bellPts, 28), clayMat(shadeColor, { roughness: 0.42, side: THREE.DoubleSide }), { pos: [0, -0.02, 0] }),
     makeMesh(new THREE.SphereGeometry(0.066, 14, 12), glowMat(glowColor, 1.85), { pos: [0, -0.01, 0], cast: false })
   );
-  return g;
+  return suspension;
 }
 
 export function buildFramedArt(pos = [0, 1.6, -2.0], rotY = 0, w = 0.65, h = 0.82, frameColor = 0x9c7258, artKind = 'starry_spb') {
@@ -570,6 +578,57 @@ export function buildFramedArt(pos = [0, 1.6, -2.0], rotY = 0, w = 0.65, h = 0.8
   return g;
 }
 
+// Each pane has its own phase. Repaint only visible rooms, at a lower rate than the 3D pass.
+function animateWindow(group, material, theme, pos) {
+  const still = material.map.image;
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 160;
+  const ctx = canvas.getContext('2d');
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  material.map = material.emissiveMap = tex;
+  const phase = 8 + pos[0] + pos[2];
+  let frame = -1;
+  group.userData.animate = (time, snow) => {
+    const t = time + phase;
+    const tick = Math.floor(t * 15);
+    if (tick === frame) return;
+    frame = tick;
+    ctx.drawImage(still, 0, 0, 128, 160);
+    if (theme === 'spb_street') {
+      // A red tram passes behind the window mullions.
+      const x = (t * 69) % 390 - 115;
+      ctx.fillStyle = '#b44937';
+      ctx.fillRect(x, 123, 108, 32);
+      ctx.fillStyle = '#ffdfa1';
+      for (let i = 0; i < 7; i++) ctx.fillRect(x + 4 + i * 15, 126, 11, 14);
+      ctx.fillRect(x, 144, 108, 2);
+    } else if (theme === 'dome_roofs') {
+      for (let i = 0; i < 6; i++) {
+        const u = (t * 0.28 + i / 6) % 1;
+        ctx.fillStyle = 'rgba(209,211,239,' + (0.48 * (1-u)) + ')';
+        ctx.beginPath();
+        ctx.arc(90 - 52*u + Math.sin(7*u)*4, 76 - 67*u, 3 + 11*u, 0, Math.PI*2);
+        ctx.fill();
+      }
+    }
+    if (snow) {
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      for (let i = 0; i < 31; i++) {
+        const x = (i * 47 + 9 * t + 6 * Math.sin(i + t * 2)) % 128;
+        const y = (i * 61 + t * (31 + i % 5 * 7)) % 160;
+        ctx.beginPath();
+        ctx.arc(x, y, 1 + (i % 3) * 0.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    tex.needsUpdate = true;
+  };
+}
+
 export function buildRecessedWindow({
   pos = [-2.05, 1.55, 0.3],
   rotY = 0,
@@ -592,6 +651,7 @@ export function buildRecessedWindow({
     roughness: 0.25,
   });
 
+  animateWindow(g, vistaMat, vistaTheme, pos);
   // Outer thick clay frame + sill ledge
   g.add(makeMesh(roundedBox(0.12, height, width, 0.05), fMat, { pos: [0, 0, 0] }));
   g.add(makeMesh(roundedBox(0.24, 0.075, width + 0.14, 0.03), fMat, { pos: [0.06, -height / 2, 0] }));
@@ -879,6 +939,7 @@ export function buildStylizedCharacter({
   const shinGeo = new THREE.CapsuleGeometry(0.05, 0.16, 6, 14);
   const shoeGeo = roundedBox(0.095, 0.062, 0.145, 0.03);
 
+  const legs = [];
   if (pose === 'seated') {
     for (const sx of [-0.075, 0.075]) {
       bodyGroup.add(
@@ -890,14 +951,18 @@ export function buildStylizedCharacter({
   } else {
     const standLegGeo = new THREE.CapsuleGeometry(0.056, 0.24, 6, 14);
     for (const sx of [-0.075, 0.075]) {
-      bodyGroup.add(
-        makeMesh(standLegGeo, ptMat, { pos: [sx, 0.22, 0] }),
-        makeMesh(shoeGeo, shMat, { pos: [sx, 0.045, 0.03] })
+      const leg = new THREE.Group();
+      leg.position.set(sx, 0.38, 0);
+      legs.push(leg);
+      bodyGroup.add(leg);
+      leg.add(
+        makeMesh(standLegGeo, ptMat, { pos: [0, -0.16, 0] }),
+        makeMesh(shoeGeo, shMat, { pos: [0, -0.335, 0.03] })
       );
       if (pose === 'skating') {
-        bodyGroup.add(
+        leg.add(
           makeMesh(new THREE.BoxGeometry(0.022, 0.032, 0.18), clayMat(0xe5eef8, { metalness: 0.72, roughness: 0.2 }), {
-            pos: [sx, 0.016, 0.03],
+            pos: [0, -0.364, 0.03],
           })
         );
       }
@@ -930,13 +995,11 @@ export function buildStylizedCharacter({
     makeMesh(handGeo, skMat, { pos: [0.02, -0.16, 0.155] })
   );
 
-  if (cupColor) {
-    rightArmGroup.add(
-      makeMesh(new THREE.CylinderGeometry(0.044, 0.034, 0.085, 16), clayMat(cupColor, { roughness: 0.34 }), {
-        pos: [0.02, -0.165, 0.205],
-      })
-    );
-  }
+  const cup = cupColor ? makeMesh(
+    new THREE.CylinderGeometry(0.055, 0.042, 0.098, 16),
+    clayMat(cupColor, { roughness: 0.34 }), { pos: [0.02, -0.196, 0.199] }
+  ) : null;
+  if (cup) rightArmGroup.add(cup);
   bodyGroup.add(leftArm, rightArmGroup);
 
   if (scarfColor) {
@@ -1029,7 +1092,19 @@ export function buildStylizedCharacter({
     );
   }
 
-  return { root, bodyGroup, headGroup, rightArmGroup, leftArm };
+  return { root, bodyGroup, headGroup, rightArmGroup, leftArm, legs, cup };
+}
+
+export function skateStride(person, t) {
+  const shift = Math.sin(t * 3.5);
+  person.legs.forEach((leg, i) => {
+    const side = i ? 1 : -1;
+    const push = Math.max(0, side * shift);
+    leg.rotation.set(0.42 * push, side * 0.18, side * 0.39 * push);
+  });
+  person.leftArm.rotation.x = -0.65 + shift * 0.52;
+  person.rightArmGroup.rotation.x = -0.65 - shift * 0.52;
+  person.headGroup.rotation.z = shift * 0.15;
 }
 
 export function buildCouple({
@@ -1079,16 +1154,36 @@ export function buildCouple({
   const midX = (antonPos[0] + dimaPos[0]) * 0.5;
   const midZ = (antonPos[2] + dimaPos[2]) * 0.5;
 
-  function update(t) {
-    anton.bodyGroup.position.y = Math.sin(t * 2.1) * 0.01;
-    anton.headGroup.rotation.y = Math.sin(t * 1.1) * 0.14;
-    anton.headGroup.rotation.x = Math.sin(t * 1.9) * 0.055;
-    anton.rightArmGroup.rotation.x = Math.sin(t * 1.3) * 0.15;
+  // Offset the conversation in each venue so adjacent cards never move in unison.
+  const offset = (midX * 17 + midZ * 29 + 12) % 10;
+  function converse(person, time, side) {
+    const phase = time % 10;
+    const beat = (center, width) => 1 - THREE.MathUtils.smoothstep(Math.abs(phase - center), 0, width);
+    const talk = beat(1.1, 1.1) + 0.8 * beat(2.65, 0.85);
+    const listen = beat(6.5, 1.35);
+    const sip = person.cup ? beat(4.32, 1.05) : 0;
+    const glance = beat(8.75, 1.12);
+    const { headGroup, leftArm, rightArmGroup, cup } = person;
+    headGroup.rotation.set(
+      0.1 * sip + listen * (0.09 + 0.16 * Math.sin(time * 7)) - 0.13 * talk,
+      side * (0.48 * glance + 0.13 * Math.sin(time * 2.6)) + 0.18 * sip,
+      side * (0.13 * listen - 0.1 * talk)
+    );
+    leftArm.rotation.set(-0.46 - 1.1 * talk, -0.44 * talk, -0.18 * talk);
+    // Raise from the shoulder, turn inward and keep the cup level until the sip.
+    const lift = 1.06 + 0.40 * sip + 0.13 * listen;
+    rightArmGroup.rotation.set(-lift, -0.54 * sip, 0, 'YXZ');
+    if (cup) cup.rotation.x = lift - 0.36 * sip;
+  }
 
-    dima.bodyGroup.position.y = Math.sin(t * 2.1 + 1.2) * 0.01;
-    dima.headGroup.rotation.y = -Math.sin(t * 1.05 + 0.6) * 0.14;
-    dima.headGroup.rotation.x = Math.sin(t * 1.7 + 0.9) * 0.055;
-    dima.rightArmGroup.rotation.x = Math.sin(t * 1.25 + 1.8) * 0.15;
+  function update(t) {
+    if (pose === 'skating') {
+      skateStride(anton, t);
+      skateStride(dima, t + 0.55);
+      return;
+    }
+    converse(anton, t + offset, 1);
+    converse(dima, t + offset + 5, -1);
   }
 
   return { group, anton, dima, midPos: new THREE.Vector3(midX, 1.18, midZ), update };
@@ -1191,7 +1286,8 @@ export function buildSnowSystem({
     geo,
     new THREE.PointsMaterial({
       color: 0xffffff,
-      size: 0.14,
+      size: 2.8,
+      sizeAttenuation: false,
       map: getSoftDotTexture(),
       transparent: true,
       opacity: 0.85,
@@ -1220,17 +1316,11 @@ export function buildSteamSystem(origin = [0, 0.72, 0], count = 6) {
   const group = new THREE.Group();
   group.position.set(...origin);
   const puffs = [];
-  const geo = new THREE.SphereGeometry(0.052, 10, 10);
-
   for (let i = 0; i < count; i++) {
-    const mat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.9,
-      transparent: true,
-      opacity: 0.45,
-      depthWrite: false,
+    const mat = new THREE.SpriteMaterial({
+      map: getSoftDotTexture(), color: 0xfff4e4, depthWrite: false, transparent: true,
     });
-    const m = new THREE.Mesh(geo, mat);
+    const m = new THREE.Sprite(mat);
     group.add(m);
     puffs.push({ mesh: m, mat, offset: i / count, wobble: i * 1.7 });
   }
@@ -1240,11 +1330,11 @@ export function buildSteamSystem(origin = [0, 0.72, 0], count = 6) {
       const cycle = (t * 0.45 + p.offset) % 1;
       p.mesh.position.set(
         Math.sin(t * 2.1 + p.wobble) * 0.055,
-        cycle * 0.58,
+        cycle * 0.78,
         Math.cos(t * 1.8 + p.wobble) * 0.045
       );
-      p.mesh.scale.setScalar(0.5 + cycle * 1.1);
-      p.mat.opacity = (1 - cycle) * 0.45;
+      p.mesh.scale.set(0.1 + cycle * 0.26, 0.18 + cycle * 0.32, 1);
+      p.mat.opacity = Math.sin(cycle * Math.PI) * 0.37;
     }
   }
   return { group, update };
@@ -1260,6 +1350,8 @@ export function buildVinylTurntable(pos = [0, 0.75, 0]) {
     makeMesh(new THREE.CylinderGeometry(0.14, 0.14, 0.015, 24), clayMat(0x32343e, { roughness: 0.32 }), { cast: false }),
     makeMesh(new THREE.CylinderGeometry(0.045, 0.045, 0.018, 16), clayMat(0xe57a64), { cast: false })
   );
+  disc.add(makeMesh(new THREE.CircleGeometry(0.12, 20, 0, 0.42),
+    clayMat(0x686378), { pos: [0, 0.008, 0], rot: [-Math.PI / 2, 0, 0], cast: false }));
   g.add(disc);
   g.add(makeMesh(new THREE.BoxGeometry(0.14, 0.015, 0.018), clayMat(0xd8dde8, { metalness: 0.55 }), { pos: [0.15, 0.05, -0.06], rot: [0, 0.45, 0] }));
   return { group: g, disc };
@@ -1368,6 +1460,7 @@ export function buildPortholeWindow({
     emissiveIntensity: 0.55,
     roughness: 0.25,
   });
+  animateWindow(g, vistaMat, vistaTheme, pos);
   g.add(
     makeMesh(new THREE.TorusGeometry(radius, 0.068, 16, 36), fMat, { pos: [0, 0, 0.04] }),
     makeMesh(new THREE.CylinderGeometry(radius - 0.04, radius - 0.04, 0.08, 32, 1, true), fMat, {

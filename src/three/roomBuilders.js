@@ -7,6 +7,7 @@ import {
   buildBookCluster,
   buildClayShell,
   buildCouple,
+  skateStride,
   buildCurvedTable,
   buildEspressoMachine,
   buildFairyLights,
@@ -67,6 +68,10 @@ function finalizeRoom({
   extraUpdates = [],
   cameraPresets = {},
 }) {
+  const ambient = [];
+  scene.traverse(obj => {
+    if (obj.userData.animate) ambient.push(obj.userData.animate);
+  });
   return {
     scene,
     snow,
@@ -89,6 +94,7 @@ function finalizeRoom({
       hearts.trigger(couple.midPos);
     },
     update(t, dt) {
+      for (const animate of ambient) animate(t, snow.group.visible);
       couple.update(t);
       snow.update(t, dt);
       hearts.update(dt);
@@ -102,6 +108,22 @@ function finalizeRoom({
 // 1. SOLARIS LAB (#5C3B3A) — Refs: solaris_1.jpg, solaris_2.jpg
 // Red brick loft, twin porthole windows, center brass wall sconce, dark wood bar & candelabra
 // ---------------------------------------------------------------------------
+// A short trip between two stations, with a pause at each end.
+function serviceShift(person, distance, speed, phase = 0) {
+  const start = person.root.position.x;
+  person.root.userData.animate = t => {
+    const a = t * speed + phase;
+    const travel = THREE.MathUtils.smoothstep(Math.sin(a), -0.84, 0.84);
+    const stride = Math.abs(Math.sin(a)) < 0.84 ? Math.cos(a) * Math.sin(9 * a) : 0;
+    person.root.position.x = start + distance * travel;
+    person.root.rotation.y = Math.sign(distance) * Math.cos(a) * 0.85;
+    person.headGroup.rotation.x = 0.32 * Math.sin(a) ** 6;
+    person.legs[0].rotation.x = stride * 0.36;
+    person.legs[1].rotation.x = -stride * 0.36;
+    person.leftArm.rotation.x = -0.6 - 0.85 * Math.sin(a) ** 6;
+  };
+}
+
 function buildSolaris() {
   const { scene, lights, detailGroup, setTarget, updateDetail, hearts } = createSceneBase('#5C3B3A', {
     warmColor: 0xffb368,
@@ -145,8 +167,7 @@ function buildSolaris() {
 
   // Left brick wall porthole + brass rooftop telescope + Moravian star
   scene.add(
-    buildPortholeWindow({ pos: [-1.96, 1.58, 0.52], rotY: Math.PI / 2, radius: 0.44, frameColor: 0x2c201e, vistaTheme: 'dome_roofs' }),
-    buildMoravianStar([-0.55, 2.25, -1.15], 0.14, 0xffe4a0)
+    buildPortholeWindow({ pos: [-1.96, 1.58, 0.52], rotY: Math.PI / 2, radius: 0.44, frameColor: 0x2c201e, vistaTheme: 'dome_roofs' })
   );
 
   // Stone hearth + dark cast-iron stove with elbow pipe in corner
@@ -167,7 +188,23 @@ function buildSolaris() {
   );
   const emberMat = glowMat(0xff8e47, 2.25);
   stove.add(makeMesh(roundedBox(0.28, 0.2, 0.06, 0.04), emberMat, { pos: [0.05, 0.42, 0.23], cast: false }));
+  const hearth = new THREE.PointLight(0xff893b, 0.7, 1.95);
+  hearth.position.set(0.1, 0.54, 0.55);
+  hearth.userData.animate = t => {
+    hearth.intensity = 0.74 + 0.23 * Math.sin(t * 4.3) + 0.14 * Math.sin(t * 9.7);
+  };
+  stove.add(hearth);
   scene.add(stove);
+  const star = buildMoravianStar([0, -0.78, 0], 0.19, 0xffd993);
+  const hanger = new THREE.Group();
+  hanger.position.set(-0.55, 3.03, -1.15);
+  hanger.add(star, makeMesh(new THREE.CylinderGeometry(0.009, 0.009, 0.78, 6), clayMat(0x986641),
+    {pos: [0, -0.39, 0], cast: false}));
+  hanger.userData.animate = t => {
+    hanger.rotation.z = 0.24 * Math.sin(t * 2.2);
+    star.rotation.y = t * 1.15;
+  };
+  scene.add(hanger);
 
   // Brass telescope by the left porthole
   const tele = new THREE.Group();
@@ -216,7 +253,7 @@ function buildSolaris() {
 
   const barista = buildStylizedCharacter({ sweaterColor: 0x4f6858, apronColor: 0xdfd3c6, pose: 'standing', cupColor: 0xd6eae6 });
   barista.root.position.set(0.55, 0, -1.76);
-  barista.root.rotation.y = 0.08;
+  serviceShift(barista, 0.64, 1.02);
   scene.add(barista.root);
 
   const steam = buildSteamSystem([-0.03, 1.22, -1.2], 5);
@@ -374,7 +411,7 @@ function buildSevkabel() {
     dimaRotY: -0.22,
     pose: 'skating',
     outdoor: true,
-    cupColor: 0xf6b979,
+    cupColor: null,
   });
   scene.add(couple.group);
 
@@ -401,14 +438,15 @@ function buildSevkabel() {
       (t) => {
         f1.update(t);
         f2.update(t + 1.2);
-        const a = t * 0.44;
+        const a = t * 0.76;
         couple.group.position.set(0.45 + Math.cos(a) * 0.58, 0, 0.68 + Math.sin(a) * 0.48);
         couple.group.rotation.y = -a;
         couple.midPos.set(couple.group.position.x, 1.18, couple.group.position.z);
 
-        const b = -t * 0.58 + 2.1;
-        skater.root.position.set(0.48 + Math.cos(b) * 0.98, 0.05, 0.65 + Math.sin(b) * 0.85);
-        skater.root.rotation.y = b;
+        skateStride(skater, t + 1.4);
+        const b = a + Math.PI;
+        skater.root.position.set(0.48 + Math.cos(b) * 0.8, 0.05, 0.65 + Math.sin(b) * 0.66);
+        skater.root.rotation.y = -b;
       },
     ],
   });
@@ -487,6 +525,27 @@ function buildNewHolland() {
     makeMesh(new THREE.ConeGeometry(0.24, 0.6, 16), clayMat(0x5a8d6e), { pos: [0, 1.65, 0] }),
     buildMoravianStar([0, 2.02, 0], 0.14, 0xffe49e)
   );
+  // Chase warm lights around the three tiers without adding a light per bulb.
+  const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.037, 8, 6),
+    new THREE.MeshBasicMaterial(), 48);
+  const bulb = new THREE.Object3D();
+  const gold = new THREE.Color();
+  for (let i = 0; i < bulbs.count; i++) {
+    const tier = Math.floor(i / 16);
+    const angle = i * Math.PI / 8;
+    const radius = [0.49, 0.37, 0.225][tier];
+    bulb.position.set(radius * Math.cos(angle), [0.29, 0.9, 1.43][tier] + 0.025 * Math.cos(angle * 4), radius * Math.sin(angle));
+    bulb.updateMatrix();
+    bulbs.setMatrixAt(i, bulb.matrix);
+  }
+  bulbs.userData.animate = t => {
+    for (let i = 0; i < bulbs.count; i++) {
+      const pulse = 0.55 + 0.45 * Math.sin(i * Math.PI / 4 - 3 * t + Math.floor(i / 16));
+      bulbs.setColorAt(i, gold.setRGB(0.45 + pulse, 0.13 + 0.85*pulse, 0.03 + 0.4*pulse));
+    }
+    bulbs.instanceColor.needsUpdate = true;
+  };
+  treeIsland.add(bulbs);
   scene.add(treeIsland);
 
   const spokes = [];
@@ -509,6 +568,20 @@ function buildNewHolland() {
   const flame2 = makeMesh(new THREE.ConeGeometry(0.1, 0.28, 12), glowMat(0xffe073, 2.4), { pos: [0.05, 0.24, -0.04], cast: false });
   pit.add(flame1, flame2);
   scene.add(pit);
+  const sparks = new THREE.InstancedMesh(new THREE.SphereGeometry(0.019, 6, 4), glowMat(0xffb64e, 2), 14);
+  const spark = new THREE.Object3D();
+  sparks.frustumCulled = false;
+  pit.add(sparks);
+  pit.userData.animate = t => {
+    for (let i = 0; i < sparks.count; i++) {
+      const u = (t * (0.55 + 0.08 * (i % 4)) + i / sparks.count) % 1;
+      spark.position.set(0.1 * Math.sin(7*u + i) + 0.26*u*u, 0.34 + u, 0.1 * Math.cos(i));
+      spark.scale.setScalar(1 - u);
+      spark.updateMatrix();
+      sparks.setMatrixAt(i, spark.matrix);
+    }
+    sparks.instanceMatrix.needsUpdate = true;
+  };
 
   const couple = buildCouple({
     antonPos: [-0.46, 0.04, 1.25],
@@ -635,7 +708,8 @@ function buildCoffee22() {
     scene.add(makeMesh(new THREE.CylinderGeometry(0.036, 0.038, 0.19, 10), glassMat(0xd49654, { opacity: 0.75 }), { pos: [0.85 + i * 0.28, 1.68, -1.88] }));
   }
   const barista = buildStylizedCharacter({ sweaterColor: 0x454d46, apronColor: 0xebe0d4, pose: 'standing' });
-  barista.root.position.set(1.32, 0, -1.8);
+  barista.root.position.set(1.12, 0, -1.82);
+  serviceShift(barista, 0.58, 0.97, 2);
   scene.add(barista.root);
   const steam = buildSteamSystem([1.02, 1.18, -1.28], 5);
   scene.add(steam.group);
@@ -755,6 +829,16 @@ function buildPodpisnye() {
     makeMesh(roundedBox(0.56, 1.48, 0.04, 0.02), clayMat(0x3a322e, { metalness: 0.4 }), { pos: [0, 0.74, 0.23] }),
     makeMesh(roundedBox(0.68, 0.36, 0.05, 0.02), clayMat(0xd4aa62, { metalness: 0.45 }), { pos: [0, 1.84, 0.23] })
   );
+  // Sliding brass lift doors expose the lit cabin, then close again.
+  elev.add(makeMesh(roundedBox(0.55, 1.43, 0.02, 0.008), glowMat(0xffc478, 0.62), { pos: [0, 0.74, 0.26] }));
+  for (const side of [-1, 1]) {
+    const door = makeMesh(roundedBox(0.275, 1.44, 0.04, 0.015), clayMat(0x803438), { pos: [0, 0.74, 0.3] });
+    door.add(makeMesh(roundedBox(0.024, 1.38, 0.016, 0.006), clayMat(0xdfaa52), { pos: [-side * 0.11, 0, 0.02] }));
+    door.userData.animate = t => {
+      door.position.x = side * (0.138 + 0.218 * THREE.MathUtils.smoothstep(Math.sin(t * 1.14), -0.28, 0.78));
+    };
+    elev.add(door);
+  }
   scene.add(elev);
 
   // Tall windowed Liteiny wall panels on right wall
@@ -794,7 +878,23 @@ function buildPodpisnye() {
 
   const browser = buildStylizedCharacter({ sweaterColor: 0xb67264, pose: 'standing' });
   browser.root.position.set(-1.18, 0, 0.65);
-  browser.root.rotation.y = -Math.PI / 2;
+  browser.root.rotation.y = 0.45;
+  const book = new THREE.Group();
+  book.position.set(0, 0.61, 0.22);
+  book.rotation.x = 0.54;
+  const paper = clayMat(0xffedc5);
+  book.add(makeMesh(roundedBox(0.42, 0.04, 0.27, 0.012), clayMat(0x255b62)),
+    makeMesh(roundedBox(0.40, 0.025, 0.25, 0.01), paper, { pos: [0, 0.03, 0] }));
+  const page = new THREE.Group();
+  page.position.y = 0.045;
+  page.add(makeMesh(roundedBox(0.19, 0.008, 0.24, 0.003), paper, { pos: [0.095, 0, 0] }));
+  book.add(page);
+  browser.root.add(book);
+  browser.leftArm.rotation.x = browser.rightArmGroup.rotation.x = -0.72;
+  book.userData.animate = t => {
+    page.rotation.z = Math.PI * THREE.MathUtils.smoothstep(t % 3.8, 1, 2.35);
+    browser.root.rotation.y = 0.35 + Math.sin(t * 0.85) * 0.38;
+  };
   scene.add(browser.root);
 
   detailGroup.add(
@@ -816,7 +916,7 @@ function buildPodpisnye() {
     extraUpdates: [
       (t) => {
         barista.headGroup.rotation.y = Math.sin(t * 1.2) * 0.2;
-        browser.headGroup.rotation.x = -0.14 + Math.sin(t * 1.4) * 0.08;
+        browser.headGroup.rotation.x = 0.36 + Math.sin(t * 1.65) * 0.13;
       },
     ],
   });
@@ -878,10 +978,15 @@ function buildBerthold() {
   for (const sx of [-1.2, 0.35, 1.9]) {
     scene.add(makeMesh(new THREE.CylinderGeometry(0.036, 0.036, 1.38, 10), ironMat, { pos: [sx, 0.69, -1.36] }));
   }
+  const flags = new THREE.Group();
+  scene.add(flags);
+  flags.userData.animate = t => flags.children.forEach((flag, i) => {
+    flag.rotation.x = Math.PI + 0.72 * Math.sin(t * 3.6 - i * 0.65);
+  });
   const flagColors = [0xd45b4a, 0xe8bd52, 0x5682a6, 0x5c8f68, 0xe59066];
   for (let f = 0; f < 8; f++) {
-    scene.add(
-      makeMesh(new THREE.ConeGeometry(0.065, 0.15, 3), clayMat(flagColors[f % flagColors.length]), {
+    flags.add(
+      makeMesh(new THREE.ConeGeometry(0.085, 0.22, 3), clayMat(flagColors[f % flagColors.length]), {
         pos: [-0.85 + f * 0.36, 1.62, -1.32],
         rot: [Math.PI, 0, 0],
       })
@@ -917,6 +1022,23 @@ function buildBerthold() {
   const f1 = buildFairyLights([[-1.94, 2.48, -0.5], [0, 2.15, -0.8], [1.94, 2.48, -1.6]], 0xffd584);
   const f2 = buildFairyLights([[-1.94, 2.45, 1.1], [0.1, 2.12, 0.35], [1.9, 2.45, -0.25]], 0xffd584);
   const disco = makeMesh(new THREE.SphereGeometry(0.14, 18, 14), clayMat(0xdbe2ea, { roughness: 0.14, metalness: 0.88 }), { pos: [-0.55, 2.22, -0.45] });
+  // Moving reflections from the courtyard mirror ball, confined to the wall.
+  const reflections = new THREE.InstancedMesh(new THREE.CircleGeometry(0.05, 10),
+    new THREE.MeshBasicMaterial({ color: 0xffdda1, transparent: true, opacity: 0.56, depthWrite: false }), 16);
+  const spot = new THREE.Object3D();
+  reflections.frustumCulled = false;
+  reflections.userData.animate = t => {
+    for (let i = 0; i < reflections.count; i++) {
+      const phase = 1.35 * t + i * 2.4;
+      spot.position.set(0.23 + Math.cos(phase) * 1.66, 1.77 + 0.87 * Math.sin(phase + i), -1.94);
+      spot.scale.set(1.45, 0.65, 1);
+      spot.rotation.z = phase;
+      spot.updateMatrix();
+      reflections.setMatrixAt(i, spot.matrix);
+    }
+    reflections.instanceMatrix.needsUpdate = true;
+  };
+  scene.add(reflections);
   scene.add(f1.group, f2.group, disco, buildMoravianStar([0.55, 2.28, -0.45], 0.13, 0xffe4a0));
 
   const couple = buildCouple({
@@ -954,7 +1076,10 @@ function buildBerthold() {
         f2.update(t + 1.4);
         disco.rotation.y += dt * 0.9;
         visitor.root.position.set(0.3 + Math.sin(t * 0.45) * 0.65, 0, -0.45 + Math.cos(t * 0.45) * 0.3);
-        visitor.root.rotation.y = t * 0.45;
+        visitor.root.rotation.y = Math.atan2(0.65 * Math.cos(t * 0.45), -0.3 * Math.sin(t * 0.45));
+        const step = 0.31 * Math.sin(t * 5);
+        visitor.legs[0].rotation.x = visitor.rightArmGroup.rotation.x = step;
+        visitor.legs[1].rotation.x = visitor.leftArm.rotation.x = -step;
       },
     ],
   });
@@ -1008,6 +1133,22 @@ function buildTigerLily() {
     makeMesh(roundedBox(0.75, 1.95, 0.14, 0.04), clayMat(0x4a3136, { roughness: 0.85 }), { pos: [1.45, 0.98, -1.92] }),
     makeMesh(roundedBox(0.95, 0.68, 0.58, 0.06), clayMat(0x7d6552), { pos: [0.45, 0.34, -1.55] })
   );
+  // Pleated blinds at the flower shop entrance part in a draft.
+  scene.add(makeMesh(roundedBox(0.66, 1.81, 0.03, 0.01), glowMat(0xffb968, 0.52), { pos: [1.45, 0.94, -1.83] }));
+  for (const side of [-1, 1]) {
+    const drape = new THREE.Group();
+    drape.position.set(1.45 + side * 0.34, 1.86, -1.79);
+    for (let i = 0; i < 5; i++) {
+      drape.add(makeMesh(roundedBox(0.085, 1.73, 0.068, 0.03), clayMat(i % 2 ? 0x933d38 : 0xb85648),
+        { pos: [-side * (i + 0.5) * 0.066, -0.86, 0] }));
+    }
+    drape.userData.animate = t => {
+      const breeze = (1 + Math.sin(1.7 * t + side * 0.24)) / 2;
+      drape.rotation.x = -0.16 * breeze;
+      drape.scale.x = 0.96 - 0.47 * breeze;
+    };
+    scene.add(drape);
+  }
   const flowerColors = [0xe87b9c, 0xf2a866, 0xf5dd70, 0x9b8ee0, 0xd85d56];
   for (let i = 0; i < 4; i++) {
     const fx = 0.05 + i * 0.25;
@@ -1112,11 +1253,12 @@ function buildChang() {
 
   // Asian bakery & tea counter with woven cane screen
   scene.add(
-    makeMesh(roundedBox(1.45, 0.72, 0.56, 0.06), clayMat(0xc0c975, { roughness: 0.45 }), { pos: [0.85, 0.36, -1.58] }),
+    makeMesh(roundedBox(1.45, 0.72, 0.56, 0.06), clayMat(0xc0c975, { roughness: 0.45 }), { pos: [0.85, 0.36, -1.30] }),
     makeMesh(roundedBox(0.95, 1.45, 0.06, 0.02), clayMat(0xc4a274, { roughness: 0.72 }), { pos: [-0.25, 0.72, -1.78] })
   );
   const waiter = buildStylizedCharacter({ sweaterColor: 0x3b403c, apronColor: 0xdfd8c8, pose: 'standing' });
-  waiter.root.position.set(0.85, 0, -1.9);
+  waiter.root.position.set(0.74, 0, -1.79);
+  serviceShift(waiter, 0.72, 0.86);
   scene.add(waiter.root);
 
   // Centerpiece: HUGE glossy lime-butter round table with central fiddle-leaf fig in concrete bowl + Circular LED ticker chandelier above (chang_real_1.jpg!)
@@ -1141,18 +1283,23 @@ function buildChang() {
   ledRing.position.set(-0.35, 2.26, 0.15);
   ledRing.add(
     makeMesh(
-      new THREE.CylinderGeometry(0.72, 0.72, 0.14, 42, 1, true),
+      new THREE.CylinderGeometry(0.72, 0.72, 0.21, 42, 1, true),
       new THREE.MeshBasicMaterial({ map: ledTex, side: THREE.FrontSide }),
       { cast: false }
     ),
     makeMesh(
-      new THREE.CylinderGeometry(0.712, 0.712, 0.14, 42, 1, true),
+      new THREE.CylinderGeometry(0.712, 0.712, 0.21, 42, 1, true),
       new THREE.MeshBasicMaterial({ color: 0x1a171c, side: THREE.BackSide }),
       { cast: false }
     ),
     makeMesh(new THREE.TorusGeometry(0.7, 0.022, 8, 36), glowMat(0xffecb8, 1.9), { pos: [0, -0.07, 0], rot: [Math.PI / 2, 0, 0], cast: false })
   );
   scene.add(ledRing);
+  const tickerLight = new THREE.PointLight(0xff994a, 0.7, 2.35);
+  ledRing.add(tickerLight);
+  ledRing.userData.animate = t => {
+    tickerLight.position.set(0.65 * Math.sin(t * 1.13), -0.22, 0.65 * Math.cos(t * 1.13));
+  };
 
   // Foreground Anton & Dima over two steaming bowls of red Tom Yum + purple Anchan glass!
   scene.add(buildCurvedTable([0.92, 0, 0.85], { radius: 0.48, topColor: 0xd6b892, legColor: 0x705842 }));
@@ -1193,7 +1340,7 @@ function buildChang() {
       (t, dt) => {
         steam1.update(t);
         steam2.update(t + 0.5);
-        ledTex.offset.x += dt * 0.12;
+        ledTex.offset.x = (t * 0.18) % 1;
       },
     ],
   });
@@ -1238,6 +1385,18 @@ function buildSlurp() {
   addWallGlow(scene, [0.45, 1.92, -1.96], 0, 1.65, '#ff8f7a', 0.68);
   const neonPink = glowMat(0xff7888, 2.15);
   const neonAmber = glowMat(0xffcf78, 1.9);
+  // Three curved tubes light up in sequence above the bowl.
+  for (let i = 0; i < 3; i++) {
+    const wave = new THREE.CatmullRomCurve3(Array.from({length: 9}, (_, k) =>
+      new THREE.Vector3(0.29 + i * 0.16 + 0.033 * Math.sin(k * 0.8), 2.32 + k * 0.042, -1.92)));
+    const tube = makeMesh(new THREE.TubeGeometry(wave, 16, 0.021, 6, false),
+      new THREE.MeshBasicMaterial({color: 0xffbd94}), {cast: false});
+    tube.userData.animate = t => {
+      const intensity = 0.5 + 0.5 * Math.sin(t * 3.4 - 1.65 * i);
+      tube.material.color.setRGB(0.32 + intensity, 0.04 + 0.65 * intensity, 0.06 + 0.56 * intensity);
+    };
+    scene.add(tube);
+  }
   scene.add(
     makeMesh(new THREE.SphereGeometry(0.24, 20, 14, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55), neonPink, { pos: [0.45, 1.9, -1.93], cast: false }),
     makeMesh(roundedBox(0.46, 0.045, 0.04, 0.02), neonAmber, { pos: [0.45, 2.2, -1.93], rot: [0, 0, 0.24], cast: false }),
@@ -1252,6 +1411,7 @@ function buildSlurp() {
   );
   const chef = buildStylizedCharacter({ sweaterColor: 0x2e313c, apronColor: 0xebe4d8, pose: 'standing' });
   chef.root.position.set(0.3, 0, -1.78);
+  serviceShift(chef, -0.68, 1.14);
   scene.add(chef.root);
   const steam = buildSteamSystem([0.08, 0.86, -1.2], 6);
   scene.add(steam.group);
@@ -1358,8 +1518,22 @@ function buildCamorra() {
     makeMesh(new THREE.SphereGeometry(0.44, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), clayMat(0xc4826e), { pos: [0, 0.68, 0] }),
     makeMesh(new THREE.CylinderGeometry(0.09, 0.1, 1.0, 12), clayMat(0x4b4244), { pos: [0, 1.38, -0.05] })
   );
-  const ovenFire = makeMesh(new THREE.SphereGeometry(0.18, 12, 10), glowMat(0xff773b, 2.25), { pos: [0, 0.78, 0.34], cast: false });
-  oven.add(ovenFire);
+  const mouth = makeMesh(roundedBox(0.65, 0.39, 0.14, 0.07), clayMat(0x331b18), { pos: [0, 0.76, 0.392] });
+  oven.add(mouth);
+  const firelight = new THREE.PointLight(0xff7527, 0.6, 2.35);
+  firelight.position.set(0, 0.82, 0.67);
+  oven.add(firelight);
+  for (let i = 0; i < 5; i++) {
+    const flame = makeMesh(new THREE.ConeGeometry(0.08, 0.22, 12),
+      glowMat(i % 2 ? 0xffb22d : 0xff5418, 1.75), {cast: false});
+    flame.geometry.translate(0, 0.11, 0);
+    flame.position.set((i - 2) * 0.105, 0.61, 0.47 + (i % 2) * 0.035);
+    flame.userData.animate = t => {
+      flame.scale.y = 0.92 + 0.33 * Math.sin(t * 6 + i * 2) + 0.2 * Math.sin(t * 11 + i);
+      flame.rotation.z = 0.23 * Math.cos(t * 5 + i);
+    };
+    oven.add(flame);
+  }
   scene.add(oven);
 
   // Gold-framed warm metallic bronze mirror on right cherry brick wall (camorra_1.jpg back right)
@@ -1409,7 +1583,7 @@ function buildCamorra() {
       (t) => {
         fl.update(t);
         lights.warm.intensity = 1.85 + Math.sin(t * 7.8) * 0.28;
-        ovenFire.scale.setScalar(1 + Math.sin(t * 8.5) * 0.12);
+        firelight.intensity = 0.68 + 0.18 * Math.sin(t * 7) + 0.12 * Math.sin(t * 12);
         bartender.rightArmGroup.rotation.x = Math.sin(t * 2.0) * 0.3;
       },
     ],
@@ -1492,6 +1666,10 @@ function buildHroniki() {
   }
   const bartender = buildStylizedCharacter({ sweaterColor: 0x3b403c, apronColor: 0xebe4d8, pose: 'standing' });
   bartender.root.position.set(0.28, 0, -1.72);
+  serviceShift(bartender, 0.85, 0.91);
+  const shaker = makeMesh(new THREE.CylinderGeometry(0.053, 0.04, 0.21, 14),
+    clayMat(0xdce4ee, {metalness: 0.4, roughness: 0.25}), {pos: [0.018, -0.185, 0.18]});
+  bartender.rightArmGroup.add(shaker);
   scene.add(bartender.root);
 
   // Iconic Hroniki round high cocktail table on cage of vertical black iron rods (hroniki_real_1.jpg foreground!)
@@ -1547,7 +1725,9 @@ function buildHroniki() {
       (t) => {
         lights.warm.intensity = 1.8 + Math.sin(t * 7.5) * 0.25;
         candleFlame.scale.setScalar(0.9 + Math.sin(t * 10) * 0.16);
-        bartender.rightArmGroup.rotation.x = Math.sin(t * 2.1) * 0.3;
+        const shake = THREE.MathUtils.smoothstep(Math.abs(Math.sin(t * 0.91)), 0.45, 0.88);
+        bartender.rightArmGroup.rotation.x = -1.23 - shake * (0.42 + Math.sin(t * 15) * 0.29);
+        shaker.rotation.x = 1.23 + shake * 0.76;
       },
     ],
   });
@@ -1591,11 +1771,21 @@ function buildMkv() {
     buildFramedArt([0.12, 1.92, -1.98], 0, 0.48, 0.62, 0x5e4132, 'jazz_sax'),
     // Sicilian yellow-lemon corner pilaster on right wall edge
     makeMesh(roundedBox(0.28, 2.35, 0.14, 0.03), clayMat(0xdfbc58, { roughness: 0.6 }), { pos: [1.62, 1.18, -1.92] }),
-    // Wooden dado display rail & vintage reel-to-reel tape deck / radio on right wall ledge
-    makeMesh(roundedBox(0.26, 0.22, 0.12, 0.02), clayMat(0x4a5562), { pos: [0.85, 1.38, -1.88] }),
-    makeMesh(new THREE.CylinderGeometry(0.055, 0.055, 0.03, 14), clayMat(0xdfe4ea), { pos: [0.79, 1.4, -1.81], rot: [Math.PI / 2, 0, 0] }),
-    makeMesh(new THREE.CylinderGeometry(0.055, 0.055, 0.03, 14), clayMat(0xdfe4ea), { pos: [0.91, 1.4, -1.81], rot: [Math.PI / 2, 0, 0] })
+    makeMesh(roundedBox(0.82, 0.51, 0.12, 0.035), clayMat(0x343b48), { pos: [0.87, 1.68, -1.88] })
   );
+  for (const x of [0.68, 1.06]) {
+    const reel = new THREE.Group();
+    reel.position.set(x, 1.72, -1.79);
+    reel.add(makeMesh(new THREE.CylinderGeometry(0.167, 0.167, 0.036, 28),
+      clayMat(0xd9cdaf), {rot: [Math.PI / 2, 0, 0]}));
+    for (let i = 0; i < 3; i++) {
+      const a = i * Math.PI * 2 / 3;
+      reel.add(makeMesh(new THREE.CircleGeometry(0.043, 12), clayMat(0x29212a),
+        {pos: [0.096 * Math.cos(a), 0.096 * Math.sin(a), 0.02], cast: false}));
+    }
+    reel.userData.animate = t => { reel.rotation.z = -2.3 * t; };
+    scene.add(reel);
+  }
 
   // Brass trombone framed relief on upper caramel wall
   scene.add(
@@ -1655,8 +1845,8 @@ function buildMkv() {
   scene.add(couple.group);
 
   const vinyl = buildVinylTurntable([1.35, 0.76, -1.48]);
+  scene.add(vinyl.group);
   detailGroup.add(
-    vinyl.group,
     buildSculptedPlant([1.72, 0, 1.48], { potColor: 0x8d4c62, scale: 0.9 }),
     buildPendantLamp([0.3, 2.38, 0.56], { shadeColor: 0xc2707a, glowColor: 0xffd592 })
   );
@@ -1674,7 +1864,10 @@ function buildMkv() {
     extraUpdates: [
       (t, dt) => {
         steam.update(t);
-        vinyl.disc.rotation.y += dt * 2.2;
+        vinyl.disc.rotation.y = t * 3.5;
+        pianist.headGroup.rotation.x = 0.15 + Math.sin(t * 4) * 0.14;
+        pianist.leftArm.rotation.z = 0.38 * Math.sin(t * 2.4);
+        pianist.rightArmGroup.rotation.z = 0.35 * Math.cos(t * 3.2);
         pianist.headGroup.rotation.z = Math.sin(t * 2.0) * 0.08;
         pianist.leftArm.rotation.x = -1.15 + Math.sin(t * 4.0) * 0.05;
         pianist.rightArmGroup.rotation.x = -1.02 - Math.sin(t * 4.0) * 0.05;
