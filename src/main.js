@@ -1,3 +1,4 @@
+import { houseBanners } from './houses.js';
 import hatIcon from './hat.svg?raw';
 import './styles.css';
 import { CALIBRATION_QUESTIONS, RATING_SCALE, VENUES, computeMatch, describeMood } from './data/venues.js';
@@ -271,6 +272,7 @@ function renderHero() {
           <div class="glass-sheen"></div>
           <div class="hero-visual">
             <canvas id="hero-3d-canvas"></canvas>
+            ${houseBanners()}
             <div class="hero-chip-row">
               <span class="mono-pill">СПБ · ВС 20 ДЕК · 18:00</span>
             </div>
@@ -322,13 +324,8 @@ function renderCalib() {
         <section class="glass-card calib-card" id="calib-card">
           <div class="glass-sheen"></div>
           <div class="calib-top">
-            <span class="mono-pill">${q.stepLabel}</span>
-            <div class="progress-dots">
-              ${CALIBRATION_QUESTIONS.map(
-                (_, i) =>
-                  `<span class="progress-dot ${i < state.calibIndex ? 'is-done' : ''} ${i === state.calibIndex ? 'is-active' : ''}"></span>`
-              ).join('')}
-            </div>
+            <span class="step-caption">${q.stepLabel.split(" · ").map(esc).join("<br>")}</span>
+            ${houseBanners(state.calibIndex)}
           </div>
 
           <h2 class="calib-question">${q.title}</h2>
