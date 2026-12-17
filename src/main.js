@@ -1,3 +1,4 @@
+import hatIcon from './hat.svg?raw';
 import './styles.css';
 import { CALIBRATION_QUESTIONS, RATING_SCALE, VENUES, computeMatch, describeMood } from './data/venues.js';
 import { stageManager } from './three/stageManager.js';
@@ -279,7 +280,7 @@ function renderHero() {
             <p class="hero-copy">
               Обычно я распределяю по факультетам. Но Антон попросил об одной услуге.
             </p>
-            <div class="hero-promise hat-note"><span class="hat-icon" aria-hidden="true"></span>
+            <div class="hero-promise hat-note">${hatIcon}
               Четыре вопроса. В голову лезть не буду.
             </div>
             <button class="btn btn-primary" id="start-btn">Пройти распределение →</button>
@@ -359,7 +360,7 @@ function renderCalib() {
             </div>
           </div>
 
-          <div class="calib-reaction hat-note" id="calib-reaction"><span class="hat-icon" aria-hidden="true"></span><span aria-live="polite">${q.reactions[val]}</span></div>
+          <div class="calib-reaction hat-note" id="calib-reaction">${hatIcon}<span aria-live="polite">${q.reactions[val]}</span></div>
 
           <div class="calib-actions">
             <button type="button" class="btn btn-glass" id="calib-back">←</button>
@@ -385,12 +386,18 @@ function renderCalib() {
     rangeEl.value = String(clamped);
     reactionEl.lastElementChild.textContent = q.reactions[clamped];
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      reactionEl.firstElementChild.animate([
-        { transform: 'none' },
-        { transform: 'translateY(2px) rotate(15deg) scaleY(.86)', offset: .32 },
-        { transform: 'translateY(-3px) rotate(-6deg)', offset: .68 },
-        { transform: 'none' },
-      ], { duration: 540, easing: 'ease-in-out' });
+      const hat = reactionEl.querySelector('.hat-icon');
+      hat.getAnimations({ subtree: true }).forEach(animation => {
+        if (!animation.animationName) animation.cancel();
+      });
+      const speak = (part, poses) => part.animate(
+        poses.map(transform => ({ transform })), { duration: 1150, easing: 'ease-in-out' }
+      );
+      speak(hat, ['none', 'rotate(6deg)', 'rotate(-3deg)', 'none']);
+      speak(hat.querySelector('.hat-brow'), ['none', 'translateY(-5px) rotate(-5deg)', 'none', 'translateY(-2px)', 'none']);
+      const syllables = [0, 6, 1, 4, 0, 7, 1, 3, 0];
+      speak(hat.querySelector('.hat-mouth'), syllables.map(y => `scaleY(${1 + y / 9})`));
+      speak(hat.querySelector('.hat-jaw'), syllables.map(y => `translateY(${y}px)`));
     }
     for (const btn of stopBtns) {
       btn.classList.toggle('is-active', Number(btn.dataset.stop) === clamped);

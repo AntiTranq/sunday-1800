@@ -1318,16 +1318,24 @@ a {
   gap: 12px;
 }
 .hat-icon {
-  flex: 0 0 62px;
-  height: 58px;
-  background: url('./hat.svg') center / contain no-repeat;
+  flex: 0 0 auto;
+  width: clamp(64px, 19vw, 82px);
+  height: auto;
   transform-origin: 50% 80%;
 }
+.hat-brow, .hat-mouth {
+  transform-box: fill-box;
+  transform-origin: center top;
+}
 @media (prefers-reduced-motion: no-preference) {
-  .hat-icon { animation: hat-nod 4s ease-in-out infinite; }
+  .hat-icon { animation: hat-nod 5s ease-in-out infinite; }
+  .hat-brow { animation: hat-think 5s ease-in-out infinite; }
 }
 @keyframes hat-nod {
-  0%, 28%, 100% { transform: none; }
-  10% { transform: translateY(-4px) rotate(12deg); }
-  18% { transform: rotate(-6deg); }
+  0%, 38%, 100% { transform: none; }
+  18% { transform: rotate(-5deg) translateY(-2px); }
+}
+@keyframes hat-think {
+  0%, 12%, 35%, 100% { transform: none; }
+  20% { transform: translateY(-4px) rotate(5deg); }
 }

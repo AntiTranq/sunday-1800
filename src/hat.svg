@@ -1,28 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 108">
-<defs>
- <linearGradient id="oak" x2=".95" y2=".26"><stop stop-color="#613320"/><stop offset=".27" stop-color="#d18951"/><stop offset=".47" stop-color="#a95c32"/><stop offset=".84" stop-color="#582b20"/><stop offset="1" stop-color="#a65c38"/></linearGradient>
- <linearGradient id="edge" x2=".15" y2="1"><stop stop-color="#ffbf78"/><stop offset=".5" stop-color="#a95a32"/><stop offset="1" stop-color="#462117"/></linearGradient>
- <linearGradient id="band"><stop stop-color="#244046"/><stop offset=".34" stop-color="#609b90"/><stop offset="1" stop-color="#142b34"/></linearGradient>
- <style>
- @media(prefers-reduced-motion:no-preference){
- #tip{transform-origin:56px 49px;animation:bend 4s ease-in-out infinite}
- @keyframes bend{0%,55%,100%{transform:rotate(0)}70%{transform:rotate(10deg)}85%{transform:rotate(-4deg)}}
- }
- </style>
-</defs>
-<path fill="#210f0c" d="M5 83Q55 63 116 80Q117 91 93 98T41 100Q3 100 5 83"/>
-<path fill="url(#oak)" stroke="#d89759" stroke-width="1.6" d="M4 81C19 83 21 68 45 67S87 73 99 78Q109 81 116 76C119 92 94 99 73 94C44 87 36 105 13 95Q3 91 4 81Z"/>
-<g id="tip">
-<path fill="url(#oak)" stroke="#dc985e" stroke-width="1.4" d="M33 53Q40 40 39 34C39 23 54 21 61 14C71 3 96 5 95 19Q94 29 82 25L75 23Q68 29 73 39L78 54Z"/>
-<path fill="#492119" d="M44 31Q59 30 63 21Q60 36 44 31M67 28Q73 13 87 20L93 18Q92 29 76 22Z"/>
-<path fill="none" stroke="#f4b77a" stroke-width="2" d="M47 25Q61 20 67 13T88 10"/>
-</g>
-<path fill="url(#oak)" d="M28 75Q34 61 31 56Q29 51 39 46Q44 43 41 35C56 45 66 29 73 39Q84 54 81 59L91 79Q61 94 28 75"/>
-<path fill="url(#edge)" d="M32 54Q36 46 51 46T72 37Q64 53 49 51T32 54"/>
-<path fill="#512416" d="M34 57Q45 50 61 55Q46 54 36 62M61 47Q73 46 75 41Q74 49 61 47"/>
-<path fill="url(#band)" stroke="#32211d" stroke-width="1.5" d="M32 62Q61 74 83 57L91 76Q66 90 26 75Z"/>
-<path fill="none" stroke="#ffce91" stroke-dasharray="3 4" d="M30 72Q64 85 87 71M13 90Q22 97 41 90"/>
-<circle cx="48" cy="74" r="10" fill="#432716" stroke="#f5b455" stroke-width="2"/>
-<path fill="#ffe59a" d="M50 67A7 7 0 1 0 55 76Q45 78 50 67Z"/>
-<path fill="none" stroke="#eda462" stroke-width="2" d="M5 82Q17 84 26 75M59 91Q106 102 115 79"/>
+<svg xmlns="http://www.w3.org/2000/svg" class="hat-icon" aria-hidden="true" viewBox="0 0 180 154">
+ <defs>
+  <linearGradient id="leather" x1="0" y1=".2" x2="1" y2=".6">
+   <stop stop-color="#4a3224"/><stop offset=".23" stop-color="#b58a57"/><stop offset=".42" stop-color="#8f693e"/><stop offset=".78" stop-color="#47301f"/><stop offset="1" stop-color="#a57e53"/>
+  </linearGradient>
+  <linearGradient id="fold" x2=".12" y2="1"><stop stop-color="#f8dca6"/><stop offset=".28" stop-color="#ae8351"/><stop offset=".68" stop-color="#614329"/><stop offset="1" stop-color="#25170f"/></linearGradient>
+  <linearGradient id="brim" x2=".2" y2="1"><stop stop-color="#c59c69"/><stop offset=".25" stop-color="#815d38"/><stop offset=".7" stop-color="#3c291a"/><stop offset="1" stop-color="#1b110d"/></linearGradient>
+  <filter id="grain"><feTurbulence baseFrequency=".48" numOctaves="3" seed="9"/><feComposite in2="SourceGraphic" operator="in"/><feBlend in2="SourceGraphic" mode="soft-light"/></filter>
+ </defs>
+ <path fill="#180f0b" stroke="#996c42" d="M5 108C42 116 96 104 172 125Q168 146 139 145C112 143 78 128 49 136Q23 143 5 108Z"/>
+ <g filter="url(#grain)">
+ <path fill="url(#leather)" stroke="#d6b17e" stroke-width="1.7" d="M44 112Q50 96 58 86L55 79L65 67Q66 48 81 37L99 24Q107 9 124 13L153 5L132 25Q129 38 116 46L115 60Q125 67 119 81L123 94Q119 104 132 115L124 121Z"/>
+ <path fill="#322215" d="M114 17L150 6L131 24Q117 37 114 17M89 33Q103 43 118 42Q106 53 89 33M71 52Q84 61 98 57Q91 67 71 52"/>
+ <path fill="url(#fold)" d="M84 35Q95 24 99 24Q110 42 129 30Q122 55 96 35L91 32ZM108 18Q118 8 122 13Q110 18 123 28Q113 27 108 18M75 48Q94 54 102 53L96 59Q78 57 75 48"/>
+ <path fill="#20150e" d="M61 75Q67 54 87 73Q108 54 119 68L118 86L98 91L79 87Z"/>
+ <path fill="#0f0b08" d="M63 68L90 83Q58 87 63 68M92 83Q116 52 118 80L110 77Z"/>
+ <g class="hat-brow">
+ <path fill="url(#fold)" d="M60 68Q63 52 81 65C100 82 104 43 121 63L122 72C108 57 102 89 86 82C76 78 68 64 60 68Z"/>
+ <path fill="none" stroke="#eac18b" stroke-width="2.6" d="M64 61Q72 57 84 68T106 61Q113 55 119 61"/>
+ </g>
+ <path fill="url(#leather)" d="M55 81L67 77Q76 86 89 84L114 79L121 85L118 105L62 103Z"/>
+ <path fill="#382315" d="M68 85Q80 91 89 85Q80 96 68 85M96 87L118 82Q115 92 96 87"/>
+ <path class="hat-mouth" fill="#180c08" d="M58 103Q76 86 97 98Q113 106 124 102Q115 113 91 105Q73 100 58 103"/>
+ <path fill="url(#fold)" d="M55 103Q73 81 96 94T122 96L126 102C104 112 83 82 55 103"/>
+ <path class="hat-jaw" fill="url(#fold)" d="M57 104Q75 98 95 105T126 105L129 112Q115 121 91 111Q66 105 53 111Z"/>
+ <path fill="#634732" stroke="#e1ba7e" stroke-width="2.3" stroke-dasharray="3 3" d="M56 77L70 86L64 99L49 92Z"/>
+ <path fill="url(#brim)" stroke="#bc9160" stroke-width="1.5" d="M4 106C29 112 55 100 85 108S136 111 168 119L176 131C137 141 117 124 80 121S24 137 4 106Z"/>
+ <path fill="none" stroke="#efcb97" stroke-width="2" d="M6 106Q17 111 43 107T88 109L130 115"/>
+ </g>
 </svg>
