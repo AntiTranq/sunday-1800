@@ -279,7 +279,7 @@ function renderHero() {
             <p class="hero-copy">
               Обычно я распределяю по факультетам. Но Антон попросил об одной услуге.
             </p>
-            <div class="hero-promise hat-note">
+            <div class="hero-promise hat-note"><span class="hat-icon" aria-hidden="true"></span>
               Четыре вопроса. В голову лезть не буду.
             </div>
             <button class="btn btn-primary" id="start-btn">Пройти распределение →</button>
@@ -359,7 +359,7 @@ function renderCalib() {
             </div>
           </div>
 
-          <div class="calib-reaction hat-note" id="calib-reaction">${q.reactions[val]}</div>
+          <div class="calib-reaction hat-note" id="calib-reaction"><span class="hat-icon" aria-hidden="true"></span><span aria-live="polite">${q.reactions[val]}</span></div>
 
           <div class="calib-actions">
             <button type="button" class="btn btn-glass" id="calib-back">←</button>
@@ -383,7 +383,15 @@ function renderCalib() {
     state.sliders[q.id] = clamped;
     saveState(state);
     rangeEl.value = String(clamped);
-    reactionEl.textContent = q.reactions[clamped];
+    reactionEl.lastElementChild.textContent = q.reactions[clamped];
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      reactionEl.firstElementChild.animate([
+        { transform: 'none' },
+        { transform: 'translateY(2px) rotate(15deg) scaleY(.86)', offset: .32 },
+        { transform: 'translateY(-3px) rotate(-6deg)', offset: .68 },
+        { transform: 'none' },
+      ], { duration: 540, easing: 'ease-in-out' });
+    }
     for (const btn of stopBtns) {
       btn.classList.toggle('is-active', Number(btn.dataset.stop) === clamped);
     }
