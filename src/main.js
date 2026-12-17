@@ -261,7 +261,7 @@ function renderHero() {
             </div>
           </div>
           <div class="hero-body">
-            <h2 class="hero-title">Подбор локации <em>для нашего свидания</em></h2>
+            <h2 class="hero-title">Подбор локации <em>для свидания</em></h2>
             <p class="hero-copy">
               Собрал тут персонального мини-консьержа.
               Ответь на 4 вопроса про твой вайб на вечер.
