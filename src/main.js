@@ -1,4 +1,4 @@
-import { houseBanners } from './houses.js';
+import { houseBanners, houseOf, crest, distribute } from './houses.js';
 import hatIcon from './hat.svg?raw';
 import './styles.css';
 import { CALIBRATION_QUESTIONS, RATING_SCALE, VENUES, computeMatch, describeMood } from './data/venues.js';
@@ -205,6 +205,10 @@ function initBackgroundSnow() {
 // ---------------------------------------------------------------------------
 function getSortedVenues(sliders = state.sliders, ratings = state.ratings, filter = state.filter) {
   const withMatch = VENUES.map((v) => ({ ...v, match: computeMatch(sliders, v) }));
+  if (filter === 'house') {
+    const [winner] = distribution(sliders);
+    return withMatch.filter(v => winner.rooms.includes(v.id)).sort((a,b) => b.match - a.match);
+  }
   if (filter === 'rated') {
     return withMatch
       .filter((v) => ratings[v.id] != null)
@@ -251,6 +255,8 @@ function render() {
     renderHero();
   } else if (state.screen === 'calib') {
     renderCalib();
+  } else if (state.screen === 'sorting') {
+    renderSorting();
   } else if (state.screen === 'gallery') {
     renderGallery();
   } else if (state.screen === 'result') {
@@ -362,7 +368,7 @@ function renderCalib() {
           <div class="calib-actions">
             <button type="button" class="btn btn-glass" id="calib-back">←</button>
             <button type="button" class="btn btn-primary" id="calib-next">
-              ${isLast ? 'Показать 12 комнат →' : 'Дальше →'}
+              ${isLast ? 'Узнать факультет →' : 'Дальше →'}
             </button>
           </div>
         </section>
@@ -417,12 +423,53 @@ function renderCalib() {
 
   document.getElementById('calib-next').addEventListener('click', () => {
     if (isLast) {
-      state.screen = 'gallery';
+      state.screen = 'sorting';
     } else {
       state.calibIndex += 1;
     }
     render();
   });
+}
+
+function distribution(sliders) {
+  return distribute(VENUES, v => computeMatch(sliders, v));
+}
+
+function renderSorting() {
+  const ranked = distribution(state.sliders);
+  const winner = ranked[0];
+  appEl.innerHTML = `
+    <main class="screen">
+      <div class="tilt-stage">
+        <section class="glass-card sorting-card" style="--house:${winner.color}">
+          <div class="glass-sheen"></div>
+          <div class="sorting-art">
+            <div class="thinking">${hatIcon}<em>Хм-м-м…</em></div>
+            ${crest(winner)}
+          </div>
+          <div class="reveal">
+            <h1>${winner.name}!</h1>
+            <p class="house-line">${winner.line}</p>
+            <div class="house-scores">
+              ${ranked.map(h => `<div class="house-score" style="--house:${h.color}">
+                ${crest(h)}<span>${h.name}</span><i><b style="width:${h.percent}%"></b></i>
+                <span>${h.percent}%</span></div>`).join('')}
+            </div>
+            <button type="button" class="btn btn-primary" id="see-rooms">Смотреть все 12 мест →</button>
+            <button type="button" class="house-only" id="see-house">Только мой факультет · 3 места</button>
+          </div>
+        </section>
+      </div>
+    </main>`;
+  const card = appEl.querySelector('.sorting-card');
+  attachTilt(card);
+  for (const [id, filter] of [['see-rooms','match'], ['see-house','house']]) {
+    document.getElementById(id).onclick = () => {
+      state.filter = filter;
+      state.screen = 'gallery';
+      render();
+    };
+  }
 }
 
 function renderRatingButtons(venueId, currentRating) {
@@ -442,6 +489,7 @@ function renderRatingButtons(venueId, currentRating) {
 }
 
 function renderGallery() {
+  const [winner] = distribution(state.sliders);
   const venues = getSortedVenues();
   const ratedCount = Object.keys(state.ratings).length;
 
@@ -466,11 +514,13 @@ function renderGallery() {
       </header>
 
       <section class="gallery-intro">
-        <div>
-          <h2 class="gallery-heading">12 мест в формате 3D-комнат</h2>
-          <p class="gallery-sub">Нажми на любую комнату, чтобы зайти внутрь и покрутить её, и поставь оценки от «не очень» до «да, хочу!».</p>
+        <button type="button" class="house-summary" id="show-house" style="--house:${winner.color}">
+          ${crest(winner)}<span><strong>${winner.name} · ${winner.percent}%</strong>${winner.theme}</span>
+        </button>
+        <div class="house-actions">
+          <button type="button" class="btn btn-glass btn-sm" data-filter="${state.filter === 'house' ? 'match' : 'house'}">${state.filter === 'house' ? 'Все по совпадению' : 'Мой факультет · 3'}</button>
+          <button type="button" class="btn btn-glass btn-sm" id="edit-calib-btn">Изменить ответы</button>
         </div>
-        <button type="button" class="btn btn-glass btn-sm" id="edit-calib-btn">Поменять 4 вопроса</button>
       </section>
 
       <section class="rooms-grid" id="rooms-grid">
@@ -487,6 +537,7 @@ function renderGallery() {
                   <article class="room-card ${r ? 'is-rated' : ''}" data-card-id="${v.id}">
                     <button type="button" class="room-stage-btn" style="--room-bg:${v.palette}" data-open-room="${v.id}">
                       <canvas class="room-canvas" id="room-canvas-${v.id}"></canvas>
+                      <span class="room-house">${crest(houseOf(v))}</span>
                       <span class="room-match-badge">${v.match}% мэтч</span>
                       <span class="room-zoom-pill">Зайти внутрь 🔍</span>
                     </button>
@@ -527,6 +578,10 @@ function renderGallery() {
     if (c) stageManager.registerCardCanvas(v.id, c);
   }
 
+  document.getElementById('show-house').onclick = () => {
+    state.screen = 'sorting';
+    render();
+  };
   // Filters & Topbar actions
   document.querySelectorAll('[data-filter]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -763,6 +818,7 @@ function renderResult(isSharedView) {
     : state.visited;
   const comment = isSharedView ? state.sharedPayload.c || '' : state.comment;
 
+  const [winner] = distribution(sliders);
   const top3 = getTopVenues(ratings, sliders);
   const topOne = top3[0] || VENUES[0];
   const traits = describeMood(sliders);
@@ -778,7 +834,7 @@ function renderResult(isSharedView) {
   const shareUrl = buildShareUrl(ratings, sliders, visitedMap, comment);
 
   const tgSummaryLines = [
-    'Шляпа всё решила. Вот куда я бы пошёл с тобой в воскресенье в 18:00 👇',
+    `Шляпа всё решила. Мой факультет — ${winner.name}! Вот куда я бы пошёл с тобой в воскресенье в 18:00 👇`,
     ...top3.map((v, i) => `${i + 1}. ${v.name} · ${v.rating}/5`),
     comment ? `Комментарий: ${comment}` : null,
     `Полные ответы: ${shareUrl}`,
@@ -806,6 +862,7 @@ function renderResult(isSharedView) {
             }
           </p>
 
+          <div class="house-summary result-house" style="--house:${winner.color}">${crest(winner)}<strong>${winner.name} · ${winner.percent}%</strong></div>
           <div class="result-preview-stage" style="--room-bg:${topOne.palette}">
             <canvas id="result-3d-canvas"></canvas>
             <span class="room-match-badge">Лидер · ${topOne.rating}/5</span>
@@ -897,7 +954,7 @@ function renderResult(isSharedView) {
     saveState(state);
     const updatedUrl = buildShareUrl();
     const lines = [
-      'Шляпа всё решила. Вот куда я бы пошёл с тобой в воскресенье в 18:00 👇',
+      `Шляпа всё решила. Мой факультет — ${winner.name}! Вот куда я бы пошёл с тобой в воскресенье в 18:00 👇`,
       ...top3.map((v, i) => `${i + 1}. ${v.name} · ${v.rating}/5`),
       state.comment.trim() ? `Комментарий: ${state.comment.trim()}` : null,
       `Полные ответы: ${updatedUrl}`,
