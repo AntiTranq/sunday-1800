@@ -1,3 +1,6 @@
+@import '@fontsource/playfair-display/cyrillic-900.css';
+@import '@fontsource/playfair-display/latin-900.css';
+
 :root {
   --bg: #181314;
   --ink: #f6ebe0;
@@ -224,12 +227,17 @@ a {
 }
 
 /* Hero Screen */
+.hero-kicker,
+.topbar-title {
+  font-family: 'Playfair Display', var(--font-serif);
+  font-weight: 900;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+
 .hero-kicker {
-  font-family: var(--font-serif);
   font-variant-numeric: lining-nums;
-  font-size: clamp(28px, 5vw, 38px);
-  font-weight: 500;
-  letter-spacing: -0.02em;
+  font-size: clamp(28px, 8.6vw, 38px);
   color: rgba(246, 235, 224, 0.9);
   margin: 0 0 18px;
   text-align: center;
@@ -569,9 +577,7 @@ a {
 }
 
 .topbar-title {
-  font-family: var(--font-serif);
-  font-size: 21px;
-  font-weight: 600;
+  font-size: clamp(18px, 5.3vw, 21px);
 }
 
 .topbar-controls {
