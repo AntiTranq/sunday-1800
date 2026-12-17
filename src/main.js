@@ -4,7 +4,7 @@ import './styles.css';
 import { CALIBRATION_QUESTIONS, RATING_SCALE, VENUES, computeMatch, describeMood } from './data/venues.js';
 import { stageManager } from './three/stageManager.js';
 
-const STORAGE_KEY = 'sunday_1800_sorting_preview';
+const STORAGE_KEY = 'sunday_1800_dima_v1';
 const TG_USERNAME = 'antitranq';
 
 function encodeSharePayload(payload) {
