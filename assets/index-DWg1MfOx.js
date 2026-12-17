@@ -3834,7 +3834,6 @@ void main() {
             <canvas id="hero-3d-canvas"></canvas>
             <div class="hero-chip-row">
               <span class="mono-pill">СПБ · ВС 20 ДЕК · 18:00</span>
-              <span class="mono-pill">ДЛЯ ДИМЫ</span>
             </div>
           </div>
           <div class="hero-body">
