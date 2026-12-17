@@ -458,23 +458,23 @@ a {
   pointer-events: none;
   filter: drop-shadow(0 3px 4px #15080480);
 }
-.house-banners svg { width: clamp(24px, 7.6vw, 34px); }
+.house-banners img { width: clamp(25px, 8.3vw, 38px); aspect-ratio: 1; object-fit: cover; }
 .hero-visual .house-banners {
   position: absolute;
-  right: 15px;
-  top: -2px;
+  right: 13px;
+  top: 12px;
 }
 .house-banners .upcoming { opacity: .46; }
 .house-banners .current {
-  transform: translateY(3px) scale(1.16);
+  transform: scale(1.16);
   filter: drop-shadow(0 0 5px #ffbd6377);
 }
 @media (max-width: 380px) {
   .hero-chip-row { gap: 10px; }
   .hero-chip-row { top: 10px; left: 9px; }
   .hero-chip-row .mono-pill { font-size: 10px; padding-inline: 8px; }
-  .hero-visual .house-banners { right: 15px; }
-  .house-banners svg { width: 7vw; }
+  .hero-visual .house-banners { right: 9px; top: 10px; }
+  .house-banners img { width: 7.8vw; }
   .house-banners { gap: 3px; }
 }
 
