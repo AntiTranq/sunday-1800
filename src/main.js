@@ -781,7 +781,7 @@ function renderResult(isSharedView) {
   const shareUrl = buildShareUrl(ratings, sliders, visitedMap, comment);
 
   const tgSummaryLines = [
-    'Прошёл подбор места на воскресенье, 18:00:',
+    'Шляпа всё решила. Вот куда я бы пошёл с тобой в воскресенье в 18:00 👇',
     ...top3.map((v, i) => `${i + 1}. ${v.name} · ${v.rating}/5`),
     comment ? `Комментарий: ${comment}` : null,
     `Полные ответы: ${shareUrl}`,
@@ -794,7 +794,7 @@ function renderResult(isSharedView) {
         <section class="glass-card result-card" id="result-card">
           <div class="glass-sheen"></div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
-            <span class="mono-pill">${isSharedView ? 'АНКЕТА КЛИЕНТА · ДИМА' : 'ВЕРДИКТ ШЛЯПЫ'}</span>
+            <span class="mono-pill">${isSharedView ? 'РЕЗУЛЬТАТ РАСПРЕДЕЛЕНИЯ' : 'ВЕРДИКТ ШЛЯПЫ'}</span>
             <span class="mono-pill">ВС 20 ДЕК · 18:00</span>
           </div>
 
@@ -804,7 +804,7 @@ function renderResult(isSharedView) {
           <p class="hero-copy" style="margin-bottom:14px;">
             ${
               isSharedView
-                ? 'Вот полная раскладка по настроению и оценкам всех комнат.'
+                ? 'Антон, я свою часть сделала. Дальше вы вдвоём.'
                 : 'Теперь сообщи Антону. Он почему-то думает, что я сама ему напишу.'
             }
           </p>
@@ -900,7 +900,7 @@ function renderResult(isSharedView) {
     saveState(state);
     const updatedUrl = buildShareUrl();
     const lines = [
-      'Прошёл подбор места на воскресенье, 18:00:',
+      'Шляпа всё решила. Вот куда я бы пошёл с тобой в воскресенье в 18:00 👇',
       ...top3.map((v, i) => `${i + 1}. ${v.name} · ${v.rating}/5`),
       state.comment.trim() ? `Комментарий: ${state.comment.trim()}` : null,
       `Полные ответы: ${updatedUrl}`,
