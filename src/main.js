@@ -101,9 +101,11 @@ function attachTilt(cardEl) {
   if (!cardEl) return;
   const sheen = cardEl.querySelector('.glass-sheen');
   let rect = null;
-  const maxTilt = 7.5;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let touchId = null;
 
-  const updateTilt = (clientX, clientY) => {
+  const updateTilt = (clientX, clientY, maxTilt = 7.5) => {
+    if (reducedMotion.matches) return;
     if (!rect) rect = cardEl.getBoundingClientRect();
     const x = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
     const y = Math.max(0, Math.min(1, (clientY - rect.top) / Math.max(1, rect.height)));
@@ -119,17 +121,29 @@ function attachTilt(cardEl) {
 
   const resetTilt = () => {
     rect = null;
+    touchId = null;
+    cardEl.classList.remove('is-touching');
     cardEl.classList.add('is-resting');
     cardEl.style.transform = 'rotateX(0deg) rotateY(0deg)';
   };
 
-  cardEl.addEventListener('pointerenter', () => {
+  cardEl.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || e.pointerType === 'mouse' || reducedMotion.matches) return;
+    if (e.target.closest('input, textarea, select, summary')) return;
+    touchId = e.pointerId;
     rect = cardEl.getBoundingClientRect();
+    cardEl.classList.add('is-touching');
+    updateTilt(e.clientX, e.clientY, 4);
   });
   cardEl.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'mouse') updateTilt(e.clientX, e.clientY);
+    else if (e.pointerId === touchId) updateTilt(e.clientX, e.clientY, 4);
   });
-  cardEl.addEventListener('pointerleave', resetTilt);
+  for (const event of ['pointerup', 'pointercancel', 'pointerleave']) {
+    cardEl.addEventListener(event, (e) => {
+      if (e.pointerId === touchId || (event === 'pointerleave' && e.pointerType === 'mouse')) resetTilt();
+    });
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -251,7 +265,7 @@ function renderHero() {
   appEl.innerHTML = `
     <main class="screen">
       <h1 class="hero-kicker">Дима × Антон</h1>
-      <div class="tilt-stage">
+      <div class="tilt-stage hero-stage">
         <section class="glass-card" id="hero-card">
           <div class="glass-sheen"></div>
           <div class="hero-visual">

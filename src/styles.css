@@ -226,6 +226,49 @@ a {
   mix-blend-mode: soft-light;
 }
 
+@media (hover: none) and (prefers-reduced-motion: no-preference) {
+  .hero-stage {
+    animation: card-float 7s ease-in-out infinite;
+  }
+  .hero-stage:active {
+    animation-play-state: paused;
+  }
+  .hero-visual {
+    touch-action: pan-y pinch-zoom;
+  }
+  .glass-sheen {
+    mix-blend-mode: screen;
+    background: none;
+  }
+  .glass-sheen::before,
+  .glass-sheen::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transition: opacity 450ms ease;
+  }
+  .glass-sheen::before {
+    background: radial-gradient(ellipse at center, #ffca8e21, transparent 65%);
+    animation: light-drift 8s ease-in-out infinite alternate;
+  }
+  .glass-sheen::after {
+    background: radial-gradient(175px circle at var(--mx) var(--my), #ffe3b94d, transparent 100%);
+    opacity: 0;
+  }
+  .is-touching .glass-sheen::before { opacity: 0; }
+  .is-touching .glass-sheen::after { opacity: 1; transition-duration: 65ms; }
+}
+
+@keyframes card-float {
+  0%, 10%, 90%, 100% { transform: perspective(1200px) rotateY(-1.6deg) rotateX(0.7deg); }
+  42%, 58% { transform: perspective(1200px) translateY(-4px) rotateY(1.6deg) rotateX(-0.7deg); }
+}
+
+@keyframes light-drift {
+  from { transform: translate(-38%, -36%); }
+  to { transform: translate(38%, 18%); }
+}
+
 /* Hero Screen */
 .hero-kicker,
 .topbar-title {
