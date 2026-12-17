@@ -1,5 +1,5 @@
-@import '@fontsource/playfair-display/cyrillic-900.css';
-@import '@fontsource/playfair-display/latin-900.css';
+@import '@fontsource/unbounded/cyrillic-900.css';
+@import '@fontsource/unbounded/latin-900.css';
 
 :root {
   --bg: #181314;
@@ -229,7 +229,8 @@ a {
 /* Hero Screen */
 .hero-kicker,
 .topbar-title {
-  font-family: 'Playfair Display', var(--font-serif);
+  font-family: 'Unbounded', var(--font-sans);
+  transform: skewX(-12deg);
   font-weight: 900;
   letter-spacing: -0.035em;
   white-space: nowrap;
@@ -577,7 +578,7 @@ a {
 }
 
 .topbar-title {
-  font-size: clamp(18px, 5.3vw, 21px);
+  font-size: clamp(16px, 5vw, 21px);
 }
 
 .topbar-controls {
