@@ -297,7 +297,7 @@ a {
 .hero-title {
   font-family: var(--font-serif);
   font-variant-numeric: lining-nums;
-  font-size: clamp(31px, 6.2vw, 39px);
+  font-size: clamp(30px, 11.6vw, 52px);
   font-weight: 600;
   line-height: 1.04;
   letter-spacing: -0.02em;
@@ -306,6 +306,7 @@ a {
 }
 
 .hero-title em {
+  display: block;
   font-style: italic;
   font-weight: 500;
   color: var(--accent);
