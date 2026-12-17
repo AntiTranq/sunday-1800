@@ -1311,3 +1311,24 @@ a {
   .stops-row { grid-template-columns: 1fr; gap: 6px; }
   .stop-pill { font-size: 13px; padding: 8px; }
 }
+
+.hat-note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.hat-note::before {
+  content: '';
+  flex: 0 0 42px;
+  height: 44px;
+  background: url('./hat.svg') center / contain no-repeat;
+  transform-origin: 50% 80%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hat-note::before { animation: hat-nod 4s ease-in-out infinite; }
+}
+@keyframes hat-nod {
+  0%, 28%, 100% { transform: none; }
+  10% { transform: translateY(-4px) rotate(12deg); }
+  18% { transform: rotate(-6deg); }
+}

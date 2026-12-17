@@ -2,7 +2,7 @@ import './styles.css';
 import { CALIBRATION_QUESTIONS, RATING_SCALE, VENUES, computeMatch, describeMood } from './data/venues.js';
 import { stageManager } from './three/stageManager.js';
 
-const STORAGE_KEY = 'sunday_1800_dima_v1';
+const STORAGE_KEY = 'sunday_1800_sorting_preview';
 const TG_USERNAME = 'antitranq';
 
 function encodeSharePayload(payload) {
@@ -275,15 +275,14 @@ function renderHero() {
             </div>
           </div>
           <div class="hero-body">
-            <h2 class="hero-title">Подбор локации <em>для свидания</em></h2>
+            <h2 class="hero-title">Распределение <em>на свидание</em></h2>
             <p class="hero-copy">
-              Собрал тут персонального мини-консьержа.
-              Ответь на 4 вопроса про твой вайб на вечер.
+              Обычно я распределяю по факультетам. Но Антон попросил об одной услуге.
             </p>
-            <div class="hero-promise">
-              Оцени места от «не очень» до «да, хочу!».
+            <div class="hero-promise hat-note">
+              Четыре вопроса. В голову лезть не буду.
             </div>
-            <button class="btn btn-primary" id="start-btn">Начать подбор →</button>
+            <button class="btn btn-primary" id="start-btn">Пройти распределение →</button>
             ${
               ratedCount > 0
                 ? `<button class="btn btn-glass" id="resume-btn" style="width:100%;margin-top:10px;">Вернуться к комнатам (${ratedCount} из 12 оценено)</button>`
@@ -360,7 +359,7 @@ function renderCalib() {
             </div>
           </div>
 
-          <div class="calib-reaction" id="calib-reaction">${q.reactions[val]}</div>
+          <div class="calib-reaction hat-note" id="calib-reaction">${q.reactions[val]}</div>
 
           <div class="calib-actions">
             <button type="button" class="btn btn-glass" id="calib-back">←</button>
@@ -780,18 +779,18 @@ function renderResult(isSharedView) {
         <section class="glass-card result-card" id="result-card">
           <div class="glass-sheen"></div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
-            <span class="mono-pill">${isSharedView ? 'АНКЕТА КЛИЕНТА · ДИМА' : 'ШОРТЛИСТ ГОТОВ'}</span>
+            <span class="mono-pill">${isSharedView ? 'АНКЕТА КЛИЕНТА · ДИМА' : 'ВЕРДИКТ ШЛЯПЫ'}</span>
             <span class="mono-pill">ВС 20 ДЕК · 18:00</span>
           </div>
 
           <h2 class="hero-title" style="margin-bottom:8px;">
-            ${isSharedView ? `Выбор Димы: <em>${topOne.name}</em>` : `Твой топ на <em>воскресенье</em>`}
+            ${isSharedView ? `Выбор Димы: <em>${topOne.name}</em>` : `Мой выбор — <em>${topOne.name}</em>`}
           </h2>
           <p class="hero-copy" style="margin-bottom:14px;">
             ${
               isSharedView
                 ? 'Вот полная раскладка по настроению и оценкам всех комнат.'
-                : 'Можешь отправить результат сразу в Telegram или скопировать ссылку со всеми оценками.'
+                : 'Теперь сообщи Антону. Он почему-то думает, что я сама ему напишу.'
             }
           </p>
 
@@ -828,7 +827,7 @@ function renderResult(isSharedView) {
             isSharedView
               ? `${
                   comment
-                    ? `<div class="hero-promise" style="margin-bottom:14px;"><strong>Комментарий:</strong> ${esc(comment)}</div>`
+                    ? `<div class="hero-promise hat-note" style="margin-bottom:14px;"><strong>Комментарий:</strong> ${esc(comment)}</div>`
                     : ''
                 }
                 <details open style="margin-bottom:18px;">
